@@ -92,7 +92,7 @@
 
 Repeat the same three task types during the pilot to compare.
 
-## Decisions for the gate (recommendations)
+## Decisions for the gate (all 12 approved 13 Dec; see the revised overhaul plan)
 
 | Question | Recommendation |
 | --- | --- |
