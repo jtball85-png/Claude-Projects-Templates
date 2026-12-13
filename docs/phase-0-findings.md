@@ -31,7 +31,7 @@
 
 | Item | Value |
 | --- | --- |
-| Claude Code CLI on the PATH | **2.1.235**, older than the 2.1.277 `AGENTS.md` support |
+| Claude Code CLI on the PATH | Was 2.1.235. Updated to **2.1.346** on 13 Dec, so it now matches the extension. |
 | Claude Code in the VS Code extension | 2.1.346 (older versions 2.1.334 and 2.1.341 are still installed) |
 | Codex | Extension `openai.chatgpt` 26.1209, bundled CLI 0.177.4, signed in |
 | Python | 3.14.3 (a real install, not the Store stub) |
@@ -123,8 +123,8 @@ Repeat the same three task types during the pilot to compare.
 
 - [x] Test a lone `AGENTS.md` with Claude Code 2.1.346 in a normal, non-temp folder: read when alone, skipped next to a `CLAUDE.md`.
 - [x] Create branch `overhaul` and commit the plan, the critique and these findings.
-- [ ] Update the `claude` CLI (2.1.235) to match the extension, or note that the extension is the only supported entry point.
-- [ ] Renew the Claude sign-in before 14 Dec.
-- [ ] Install the Codex CLI on the PATH. This can wait until Phase 4.
+- [x] Update the `claude` CLI to match the extension: now 2.1.346 (`npm i -g @anthropic-ai/claude-code@2.1.346`).
+- [ ] Renew the Claude sign-in (`claude auth login` in a terminal). The current sign-in expires 17 Dec 2026, 04:13 UTC.
+- [x] Install the Codex CLI on the PATH: `codex-cli 0.177.4`, already signed in with ChatGPT (it shares the extension's login).
 
 Sources: [Claude Code memory docs](https://code.claude.com/docs/en/memory) · [Claude Code changelog](https://code.claude.com/docs/en/changelog) · [Claude Code skills](https://code.claude.com/docs/en/skills) · [Claude Code hooks](https://code.claude.com/docs/en/hooks) · [Claude Code workflows](https://code.claude.com/docs/en/workflows) · [Codex hooks](https://developers.openai.com/codex/hooks) · [Codex issue #48183](https://github.com/openai/codex/issues/48183) · [Codex issue #27833](https://github.com/openai/codex/issues/27833) · [openai/codex-plugin-cc](https://github.com/openai/codex-plugin-cc) · [OpenAI Help: Codex with your ChatGPT plan](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)
