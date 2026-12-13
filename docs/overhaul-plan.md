@@ -157,24 +157,24 @@ See [phase-0-findings.md](phase-0-findings.md):
 
 ### Phase 2: Foundation
 
-- [ ] **Shared rules.**
+- [x] **Shared rules.**
   - Write `project-template/AGENTS.md` (under 200 lines) from the current `CLAUDE.md` rules, plus the router, gates, testing conventions, memory single-writer rule, Codex budget rules, and a project privacy line (whether external research and cross-provider review are allowed).
   - Cut `CLAUDE.md` to `@AGENTS.md` plus Claude-only notes.
   - Do the same at the repo root.
-- [ ] **Canonical skills.** Convert the commands into skills in `library/skills/`.
+- [x] **Canonical skills.** Convert the commands into skills in `library/skills/`.
   - The side-effecting skills (`end-of-day`, `checkpoint`, `new-project`, `sync-tools`, `dev-team`) get `disable-model-invocation: true` and `agents/openai.yaml` with `allow_implicit_invocation: false`.
-- [ ] **Dev-team updates.**
+- [x] **Dev-team updates.**
   - Sonnet for coder, tester and manager. Remove the "Opus on HARD" rule.
   - Rename the sizes to Direct, Pair and High risk.
   - One fix round.
-- [ ] **Generator.** Write `scripts/build_template.py` (Python, pathlib, LF endings).
+- [x] **Generator.** Write `scripts/build_template.py` (Python, pathlib, LF endings).
   - It reads a manifest listing which library skills ship.
   - It writes both skill folders, adding a `<!-- generated from library/skills/<name>: edit there -->` line after the frontmatter.
   - `--check` exits non-zero on drift.
-- [ ] **New `sync-tools` skill** for new-layout projects. It pulls `library/skills/` into both folders, never overwrites customized files without asking, and running it twice changes nothing.
-- [ ] Add `.gitattributes` for line endings.
+- [x] **New `sync-tools` skill** for new-layout projects. It pulls `library/skills/` into both folders, never overwrites customized files without asking, and running it twice changes nothing.
+- [x] Add `.gitattributes` for line endings.
 
-**Gate checks:**
+**Gate checks** (all passed 13 Dec: Claude and Codex discovery and explicit invocation in a project copied from the template; generator twice = no change; `--check` catches a hand edit; sync keeps local edits unless forced):
 - Repeat the Phase 0 discovery tests on a project made from the template: Claude (`claude.cmd -p`) and Codex (`codex.cmd exec`) each see `AGENTS.md` and the skills, and neither auto-invokes the side-effecting skills.
 - `build_template.py` run twice leaves a clean `git status`, and `--check` passes.
 - A legacy project's `/sync-tools` still lists components.
