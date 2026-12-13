@@ -13,7 +13,7 @@
 | Plan claim | Result | Evidence |
 | --- | --- | --- |
 | Backups: tag `v1`, branch `v1-legacy`, zip | **Verified** | Tag `v1` is on GitHub and on this computer. Branch `v1-legacy` is on both. Both point at `2150610`. `Archive/Claude-Projects-Templates-v1-2026-12-13.zip` holds 720 files. |
-| Claude Code reads `AGENTS.md` natively from v2.1.277, only when there's no `CLAUDE.md` | **Verified (docs), partly tested** | The [memory docs](https://code.claude.com/docs/en/memory) and the [changelog](https://code.claude.com/docs/en/changelog) confirm it. A `/config` setting called "Project instructions" can also load both files (`claude-md-and-agents-md`). CLI 2.1.235 ignored a lone `AGENTS.md`, as expected. 2.1.346 ignores all project instructions in a temp folder, so the lone-`AGENTS.md` test for it still has to run in a normal folder. |
+| Claude Code reads `AGENTS.md` natively from v2.1.277, only when there's no `CLAUDE.md` | **Verified (docs), partly tested** | The [memory docs](https://code.claude.com/docs/en/memory) and the [changelog](https://code.claude.com/docs/en/changelog) confirm it. A `/config` setting called "Project instructions" can also load both files (`claude-md-and-agents-md`). CLI 2.1.235 ignored a lone `AGENTS.md`, as expected. In a normal folder, 2.1.346 read a lone `AGENTS.md`, and skipped it once a `CLAUDE.md` was added. So the template's `CLAUDE.md` must import it with `@AGENTS.md`. (2.1.346 ignores all project instructions in a temp folder.) |
 | A `CLAUDE.md` containing `@AGENTS.md` imports it | **Verified** | CLI 2.1.235 quoted text from both files. 2.1.346 loads `CLAUDE.md` in the real `project-template/` folder. The import also works on old versions, so it's the safe choice. |
 | Claude Code reads `.agents/skills/` | **Wrong** | Not found by 2.1.235 or 2.1.346. A control skill in `.claude/skills/` was found by both. |
 | `disable-model-invocation: true` stops Claude invoking a skill on its own | **Verified** | In 2.1.346 the skill was hidden. Asked for the code only that skill holds, the model answered "UNKNOWN". |
@@ -121,10 +121,10 @@ Repeat the same three task types during the pilot to compare.
 
 ## Still to do in Phase 0
 
-- [ ] Test a lone `AGENTS.md` with Claude Code 2.1.346 in a normal, non-temp folder.
+- [x] Test a lone `AGENTS.md` with Claude Code 2.1.346 in a normal, non-temp folder: read when alone, skipped next to a `CLAUDE.md`.
+- [x] Create branch `overhaul` and commit the plan, the critique and these findings.
 - [ ] Update the `claude` CLI (2.1.235) to match the extension, or note that the extension is the only supported entry point.
 - [ ] Renew the Claude sign-in before 14 Dec.
-- [ ] Create branch `overhaul` and commit the plan, the critique and these findings.
 - [ ] Install the Codex CLI on the PATH. This can wait until Phase 4.
 
 Sources: [Claude Code memory docs](https://code.claude.com/docs/en/memory) · [Claude Code changelog](https://code.claude.com/docs/en/changelog) · [Claude Code skills](https://code.claude.com/docs/en/skills) · [Claude Code hooks](https://code.claude.com/docs/en/hooks) · [Claude Code workflows](https://code.claude.com/docs/en/workflows) · [Codex hooks](https://developers.openai.com/codex/hooks) · [Codex issue #48183](https://github.com/openai/codex/issues/48183) · [Codex issue #27833](https://github.com/openai/codex/issues/27833) · [openai/codex-plugin-cc](https://github.com/openai/codex-plugin-cc) · [OpenAI Help: Codex with your ChatGPT plan](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)
