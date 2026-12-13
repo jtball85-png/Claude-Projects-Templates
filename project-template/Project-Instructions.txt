@@ -63,16 +63,10 @@ If I mention adding a new external API or service, ask:
 
 ---
 
-## Cowork days
+## Archives
 
-On days where Cowork does the heavy lifting, use project-context-updater.html
-to update project-context.md manually. Paste the result when needed.
-
----
-
-## Archive reminder
-
-When the change log exceeds 20 entries, remind me to archive the current doc.
-Archive name: project-context-archive-[month-year].md
-Location: /archive folder in project root.
-Then help me start a fresh project-context.md reflecting current project state.
+/end-of-day keeps both memory files small by moving finished tasks,
+change-log entries and sessions older than 7 days into
+project-context-archive.md and project-memory-archive.md, word for word.
+Nothing to do by hand. If I ask about older history, ask me to paste the
+archive files.

@@ -99,7 +99,7 @@ Even one sentence helps."
 "What are the first 3 things that need to happen to move this forward?"
 
 **Tools**
-"For each of those tasks — is it thinking and planning (Chat), building and editing files (Claude Code), or browser and desktop work (Cowork)?"
+"For each of those tasks — is it thinking and planning (Chat), or building and editing files (Claude Code)?"
 
 ### If app — ask this next
 
@@ -207,10 +207,6 @@ Building and editing files. Tech stack: [summary].
 Run /start-of-day at the start of every session.
 Run /end-of-day at the end of every session.
 
-### Cowork
-Browser tasks, desktop automation, file management.
-Use project-context-updater.html on Cowork-heavy days.
-
 ## Change log
 - [YYYY-MM-DD] — Project initialized — Source: Claude Code
 ```
@@ -263,10 +259,6 @@ Flag anything that requires a major direction change before acting.
 Building and editing files.
 Run /start-of-day at the start of every session.
 Run /end-of-day at the end of every session.
-
-### Cowork
-Browser tasks, desktop automation, file management.
-Use project-context-updater.html on Cowork-heavy days.
 
 ## Change log
 - [YYYY-MM-DD] — Project initialized — Source: Claude Code

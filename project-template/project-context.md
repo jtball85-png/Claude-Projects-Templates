@@ -1,5 +1,5 @@
 # Project: [Project Name]
-Last updated: YYYY-MM-DD by [Chat | Claude Code | Cowork]
+Last updated: YYYY-MM-DD by [Chat | Claude Code]
 
 ## What this project is
 [1–3 sentence description of the project, its purpose, and who it serves.]
@@ -13,7 +13,7 @@ In progress: [what was actively being worked on]
 Branch: [branch name or N/A]
 
 ## What's next
-- [ ] [Next action — Claude Code / Chat / Cowork]
+- [ ] [Next action — Claude Code / Chat]
 - [ ] [Next action]
 - [ ] [Next action]
 
@@ -44,11 +44,6 @@ Building and editing files.
 Run /start-of-day at the start of every session.
 Run /end-of-day at the end of every session.
 
-### Cowork
-Browser tasks, desktop automation, file management.
-Use project-context-updater.html on Cowork-heavy days.
-
 ## Change log
 Auto-updated by /end-of-day at end of every Claude Code session.
-On Cowork-heavy days, use project-context-updater.html instead.
-- YYYY-MM-DD — [entry] — Source: [Chat | Claude Code | Cowork]
+- YYYY-MM-DD — [entry] — Source: [Chat | Claude Code]
