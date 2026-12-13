@@ -1,6 +1,6 @@
 ---
 name: end-of-day
-description: End of session wrap-up — capture session memory, update project-context.md, and commit both files. Facts and decisions only.
+description: End of session wrap-up — capture session memory, update project-context.md, commit both files, and push to GitHub. Facts and decisions only.
 ---
 
 # End of Day — Session Wrap-Up
@@ -19,8 +19,9 @@ Run these commands and hold the output for the steps below.
 # What changed today
 git log --oneline --since="1 day ago"
 
-# What files were touched
-git diff --stat HEAD~1
+# What files were touched: committed today, plus anything uncommitted
+git diff --stat "$(git rev-list -1 --before='1 day ago' HEAD)" HEAD
+git diff --stat
 
 # Current branch
 git rev-parse --abbrev-ref HEAD
@@ -77,15 +78,15 @@ Replace with today's date:
 - Format: `Last updated: [YYYY-MM-DD] by Claude Code`
 
 ### b. Where we left off
-Replace the entire contents with:
+Replace the entire contents with exactly these three lines. Do not keep or stack earlier entries ("Latest / Newest / Previous"); history lives in git, project-memory.md and the build-order docs.
 ```
 Last commit: [hash] — [message]
-In progress: [any uncommitted work from git status, or "none"]
+In progress: [uncommitted work from git status in one or two sentences, or "none"]
 Branch: [current branch]
 ```
 
 ### c. What's next
-- Remove any tasks completed during this session
+- Move tasks completed during this session to `project-context-archive.md` (its "What's next — completed items" section), verbatim
 - Do not add new tasks unless the user explicitly states them
 - Leave all remaining tasks exactly as written
 
@@ -94,6 +95,13 @@ Append one new entry at the TOP. Do not remove existing entries.
 ```
 - [YYYY-MM-DD] — [one line per commit from git log] — Source: Claude Code
 ```
+
+---
+
+### e. Keep both files small (archive rotation)
+- Move `project-memory.md` sessions older than 7 days to the top of `project-memory-archive.md`, verbatim. Never move the "Key decisions (permanent record)" section.
+- Move `project-context.md` change-log entries older than 7 days, and Known-issues items marked Resolved/Fixed/Closed/Historical, to `project-context-archive.md`, verbatim.
+- Before deleting anything from the main file, confirm the text now exists in the archive.
 
 ---
 
@@ -109,32 +117,52 @@ Before committing, verify:
 
 ---
 
-## 5. Commit and push
+## 5. Commit both files
 
 ```bash
-git add project-context.md project-memory.md
-git commit -m "End of day [YYYY-MM-DD] — context and memory updated"
-git push
+git add project-context.md project-memory.md project-context-archive.md project-memory-archive.md
+git commit -m "End of day [YYYY-MM-DD] — context and memory updated" -- project-context.md project-memory.md project-context-archive.md project-memory-archive.md
 ```
 
-If `git push` fails (e.g. the remote has commits this machine doesn't have,
-or there's no network), STOP and tell the user explicitly — do not treat
-the commit alone as done. An unpushed commit can't reach the other
-computer.
+The `--` and file list make the commit include only these files, even if other changes are already staged.
 
-Verify clean state:
+Verify the memory files are committed (other work in progress may still show as changed, which is fine):
 ```bash
 git status
 ```
-Confirm it reports the branch is up to date with the remote (not just
-"nothing to commit").
 
 ---
 
-## 6. Done
+## 6. Push to GitHub
+
+Check whether this project has a remote:
+
+```bash
+git remote -v
+```
+
+If there's no remote, tell the user this project isn't connected to GitHub yet — today's work is only saved locally on this machine — and skip to Step 7.
+
+If there is a remote, push:
+
+```bash
+git push
+```
+
+Handle the result:
+
+- **Push succeeds:** continue to Step 7.
+- **Push is rejected because the remote has commits this machine doesn't have** (most likely: work was done from a different computer without pulling here first): STOP. Do not force push. Tell the user the commit succeeded locally but push was rejected, and offer to pull (merge) and push again — don't do it silently, confirm first, since it may touch `project-memory.md`'s Sessions section on both sides.
+- **Push fails because GitHub is unreachable (network/auth):** tell the user the commit succeeded locally but couldn't be pushed — their work is safe on this machine but not backed up yet. Continue to Step 7.
+
+---
+
+## 7. Done
 
 Tell the user:
 
-"Session captured. Both files committed and pushed.
+"Session captured. Both files committed[, and pushed to GitHub / — not pushed, see above]."
 
-Tomorrow: type /start-of-day to pick up where we left off."
+Fill in the bracketed part based on what actually happened in Step 6; drop the brackets.
+
+"Tomorrow: type /start-of-day to pick up where we left off."

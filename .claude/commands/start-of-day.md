@@ -1,6 +1,6 @@
 ---
 name: start-of-day
-description: Start of session orientation — read project-context.md and project-memory.md, confirm understanding, and ask what we're working on today.
+description: Start of session orientation — pull the latest from GitHub, read project-context.md and project-memory.md, confirm understanding, and ask what we're working on today.
 ---
 
 # Start of Day — Session Orientation
@@ -11,18 +11,23 @@ Do NOT begin working until all steps are complete.
 
 ---
 
-## 0. Sync with the remote
+## 1. Sync with GitHub
 
-This machine may not have the latest commits pushed from the other
-computer. Before reading anything, sync:
+Check whether this project has a remote:
+
+```bash
+git remote -v
+```
+
+If there's no remote, skip straight to Step 2 — this project isn't connected to GitHub yet.
+
+If there is a remote, check for uncommitted work before pulling:
 
 ```bash
 git status --porcelain
 ```
 
-If this outputs anything (uncommitted changes on this machine), STOP.
-Tell the user there's uncommitted work on this computer and ask how they
-want to proceed — do NOT pull over local changes.
+If this outputs anything, STOP. Tell the user exactly what's uncommitted on this computer and ask how they want to proceed. Do not pull, stash, discard, or commit anything over local changes.
 
 If the tree is clean, pull:
 
@@ -30,22 +35,23 @@ If the tree is clean, pull:
 git pull
 ```
 
-If the pull fails (merge conflict, diverged branches, no network), STOP
-and show the user the exact git output. Do not continue to step 1 on
-possibly-stale files until it's resolved.
+Handle the result:
 
-If the pull succeeds (including "Already up to date"), continue to step 1.
+- **Up to date, or pulled cleanly (fast-forward):** continue to Step 2.
+- **Pull refuses because of local uncommitted changes that would be overwritten:** STOP. Do not stash, discard, or force anything. Tell the user exactly what's uncommitted and that you stopped before touching it — let them decide how to proceed.
+- **Pull results in a merge conflict:** STOP. Do not resolve `project-context.md` or `project-memory.md` conflicts silently. Show the user which files conflict and ask how they want to resolve it — usually this means keeping both sides' `Sessions` / change-log entries rather than picking one.
+- **Pull fails because GitHub is unreachable (network/auth):** warn the user you couldn't check for updates and are proceeding with the local copy, which may be behind. Continue to Step 2 — don't block the session over a network hiccup.
 
 ---
 
-## 1. Read both context files
+## 2. Read both context files (only the parts orientation needs)
 
-Read the following files from the project root:
+These files grow over time, so don't `cat` them whole. Read only:
 
-```bash
-cat project-context.md
-cat project-memory.md
-```
+- `project-context.md`: from the top through the end of the "What's next" section (find the line number of the next `## ` heading after `## What's next` with Grep, then Read up to it).
+- `project-memory.md`: the header, the "Key decisions" section and the newest `## Session` entry only.
+
+Older sessions are in `project-memory-archive.md`; completed tasks, older change-log entries and resolved issues are in `project-context-archive.md`. Read those only when something specific needs them.
 
 If either file is missing, stop and tell the user:
 - "project-context.md not found — please paste it directly into the chat."
@@ -53,25 +59,27 @@ If either file is missing, stop and tell the user:
 
 ---
 
-## 2. Confirm orientation
+## 3. Confirm orientation
 
 After reading both files, give the user a short orientation summary in this exact format:
 
 ---
 **Project:** [project name from project-context.md]
 **Last updated:** [date from project-context.md]
-**Architecture:** [Static frontend / Full stack — from architecture decision section]
-**Tech stack:** [one line summary from tech stack table]
+**Architecture:** [only if project-context.md has an Architecture decision section — Static frontend / Full stack]
+**Tech stack:** [only if project-context.md has a Tech stack table — one line summary]
 **Where we left off:** [1–2 sentences from the "Where we left off" section]
 **What's next:** [list the open tasks from "What's next"]
 **Last session memory:** [1–2 sentences summarizing the most recent entry in project-memory.md]
 ---
 
+Omit the Architecture and Tech stack lines entirely for projects that don't have those sections — don't show them as empty.
+
 Keep it short. Facts only. No interpretation.
 
 ---
 
-## 3. Ask what we're working on today
+## 4. Ask what we're working on today
 
 After the summary, ask exactly this:
 
@@ -81,7 +89,7 @@ Wait for the user's answer before doing anything else.
 
 ---
 
-## 4. Begin
+## 5. Begin
 
 Once the user confirms the focus for today, acknowledge it in one sentence and begin.
 

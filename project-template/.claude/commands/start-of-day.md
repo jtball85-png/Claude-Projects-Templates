@@ -21,7 +21,15 @@ git remote -v
 
 If there's no remote, skip straight to Step 2 — this project isn't connected to GitHub yet.
 
-If there is a remote, pull:
+If there is a remote, check for uncommitted work before pulling:
+
+```bash
+git status --porcelain
+```
+
+If this outputs anything, STOP. Tell the user exactly what's uncommitted on this computer and ask how they want to proceed. Do not pull, stash, discard, or commit anything over local changes.
+
+If the tree is clean, pull:
 
 ```bash
 git pull
