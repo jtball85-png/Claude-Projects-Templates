@@ -135,21 +135,21 @@ See [phase-0-findings.md](phase-0-findings.md):
 
 ### Phase 1: Clean
 
-- [ ] **Commit-scope fix.** Change `git commit -m ...` to `git commit -m ... -- <files>` wherever the memory rituals commit: the `end-of-day`, `checkpoint` and `new-project` copies in root `.claude/commands/`, `project-template/.claude/commands/` and `library/commands/`.
-- [ ] **Reconcile drift.**
+- [x] **Commit-scope fix.** Change `git commit -m ...` to `git commit -m ... -- <files>` wherever the memory rituals commit: the `end-of-day`, `checkpoint` and `new-project` copies in root `.claude/commands/`, `project-template/.claude/commands/` and `library/commands/`.
+- [x] **Reconcile drift.**
   - Root `.claude/commands/` gets the template versions.
   - The stricter uncommitted-work check moves from root `start-of-day` into the template version.
   - Root and template copies end up identical.
-- [ ] **Remove stale material.**
+- [x] **Remove stale material.**
   - Cowork and `project-context-updater.html` references in `new-project.md` and `docs/Daily-Workflow.txt`.
   - Any 20-entry archive rule. 7-day archiving is the only rule.
-- [ ] **Slim the template.**
+- [x] **Slim the template.**
   - Move `project-template/reference/` to `library/reference/`.
   - Remove `project-template/secrets/` and `Sync Bitwarden Secrets.bat`. They already live in `library/tools/bitwarden-env-sync/`.
-- [ ] **Docs.** Merge the 3 `.txt` docs into `project-template/docs/HOW-IT-WORKS.md`. Update the README.
+- [x] **Docs.** Merge the 3 `.txt` docs into `project-template/docs/HOW-IT-WORKS.md`. Update the README.
 - [ ] **Stale clone.** Ask before deleting or pulling `Documents/GitHub/Claude-Projects-Templates`, which is 6 commits behind.
 
-**Gate checks:**
+**Gate checks** (all passed 13 Dec; `library/lab/README.md` also added):
 - No `git commit -m` without `--` remains in the rituals (grep).
 - In a test repo with an unrelated staged file, `/checkpoint` commits only the memory files.
 - `diff -r` shows root and template commands identical.
