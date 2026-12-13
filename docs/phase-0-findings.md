@@ -35,7 +35,8 @@
 | Claude Code in the VS Code extension | 2.1.346 (older versions 2.1.334 and 2.1.341 are still installed) |
 | Codex | Extension `openai.chatgpt` 26.1209, bundled CLI 0.177.4, signed in |
 | Python | 3.14.3 (a real install, not the Store stub) |
-| Claude sign-in | The CLI warns the sign-in expires between **14 and 17 Dec 2026**. Run `claude auth login` soon. |
+| Claude sign-in | Renewed 13 Dec. It expires 12 Jan 2027. |
+| PowerShell execution policy | Every level is `Undefined`, so Windows uses its default (Restricted) and blocks npm's `claude.ps1` and `codex.ps1`. Use `claude.cmd` and `codex.cmd`, or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. No Group Policy sets it, so that change would stick. **For the overhaul:** hooks must call `python` directly, never a `.ps1` or a bare npm command, because Codex runs hooks under `pwsh -Command`. |
 | Settings warning | One allow rule in `~/.claude/settings.json` (a `grep` rule for the food-fasting-tracker project) has a wildcard that also approves extra options. Worth tightening. |
 
 ## Bugs found
@@ -124,7 +125,7 @@ Repeat the same three task types during the pilot to compare.
 - [x] Test a lone `AGENTS.md` with Claude Code 2.1.346 in a normal, non-temp folder: read when alone, skipped next to a `CLAUDE.md`.
 - [x] Create branch `overhaul` and commit the plan, the critique and these findings.
 - [x] Update the `claude` CLI to match the extension: now 2.1.346 (`npm i -g @anthropic-ai/claude-code@2.1.346`).
-- [ ] Renew the Claude sign-in (`claude auth login` in a terminal). The current sign-in expires 17 Dec 2026, 04:13 UTC.
+- [x] Renew the Claude sign-in. Done 13 Dec; it now lasts until 12 Jan 2027. In PowerShell this needs `claude.cmd auth login` (see Environment).
 - [x] Install the Codex CLI on the PATH: `codex-cli 0.177.4`, already signed in with ChatGPT (it shares the extension's login).
 
 Sources: [Claude Code memory docs](https://code.claude.com/docs/en/memory) · [Claude Code changelog](https://code.claude.com/docs/en/changelog) · [Claude Code skills](https://code.claude.com/docs/en/skills) · [Claude Code hooks](https://code.claude.com/docs/en/hooks) · [Claude Code workflows](https://code.claude.com/docs/en/workflows) · [Codex hooks](https://developers.openai.com/codex/hooks) · [Codex issue #48183](https://github.com/openai/codex/issues/48183) · [Codex issue #27833](https://github.com/openai/codex/issues/27833) · [openai/codex-plugin-cc](https://github.com/openai/codex-plugin-cc) · [OpenAI Help: Codex with your ChatGPT plan](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)
