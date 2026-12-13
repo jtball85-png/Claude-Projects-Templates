@@ -1,0 +1,130 @@
+# Phase 0 findings: verify and prepare
+
+13 Dec 2026. Read-only checks for [overhaul-plan.md](overhaul-plan.md), following Codex's review in [overhaul-critique-codex.md](overhaul-critique-codex.md). Tests ran in a throwaway folder in the scratchpad (since deleted) and used both Claude Code versions installed on this computer, plus the Codex CLI bundled with the VS Code extension.
+
+## The three findings that change the plan
+
+1. **Claude Code does not read `.agents/skills/`.** Neither version found a skill placed there. Both found the same skill in `.claude/skills/`, and the Claude Code docs list only `.claude/skills/`. So shared skills need a generated copy in `.claude/skills/`; the plan's sync step stays.
+2. **Codex reads `AGENTS.md` and `.agents/skills/` without any setup.** `allow_implicit_invocation: false` hid a skill from Codex's skill list. Claude's `disable-model-invocation: true` does the same in Claude. The two settings behave the same way but are configured differently, so each side-effecting skill needs both: the frontmatter key for Claude and `agents/openai.yaml` for Codex.
+3. **Hook blocking on Windows is not reliable in Codex.** The docs say exit code 2 blocks. An open Codex issue says that on Windows, exit 2 doesn't block because hooks run under `pwsh -Command`. Blocking with a JSON `permissionDecision: "deny"` works there, but another issue says the deny doesn't stop `apply_patch` edits. Claude Code documents exit 2 as blocking, with recent fixes for PowerShell hooks. **Every guardrail hook must be tested in each tool before the plan says it "enforces" anything.**
+
+## Fact table
+
+| Plan claim | Result | Evidence |
+| --- | --- | --- |
+| Backups: tag `v1`, branch `v1-legacy`, zip | **Verified** | Tag `v1` is on GitHub and on this computer. Branch `v1-legacy` is on both. Both point at `2150610`. `Archive/Claude-Projects-Templates-v1-2026-12-13.zip` holds 720 files. |
+| Claude Code reads `AGENTS.md` natively from v2.1.277, only when there's no `CLAUDE.md` | **Verified (docs), partly tested** | The [memory docs](https://code.claude.com/docs/en/memory) and the [changelog](https://code.claude.com/docs/en/changelog) confirm it. A `/config` setting called "Project instructions" can also load both files (`claude-md-and-agents-md`). CLI 2.1.235 ignored a lone `AGENTS.md`, as expected. 2.1.346 ignores all project instructions in a temp folder, so the lone-`AGENTS.md` test for it still has to run in a normal folder. |
+| A `CLAUDE.md` containing `@AGENTS.md` imports it | **Verified** | CLI 2.1.235 quoted text from both files. 2.1.346 loads `CLAUDE.md` in the real `project-template/` folder. The import also works on old versions, so it's the safe choice. |
+| Claude Code reads `.agents/skills/` | **Wrong** | Not found by 2.1.235 or 2.1.346. A control skill in `.claude/skills/` was found by both. |
+| `disable-model-invocation: true` stops Claude invoking a skill on its own | **Verified** | In 2.1.346 the skill was hidden. Asked for the code only that skill holds, the model answered "UNKNOWN". |
+| Codex reads `AGENTS.md` and `.agents/skills/` | **Verified** | `codex exec` (0.177.4) quoted the `AGENTS.md` test word and listed the `.agents/skills/` skill. |
+| Codex `allow_implicit_invocation: false` | **Verified** | The skill was left out of Codex's skill list. |
+| Codex supports hooks, shared Python scripts | **Verified with caveats** | `codex features list` shows `hooks` as stable and turned on. Windows blocking issues are described in finding 3 ([Codex hooks docs](https://developers.openai.com/codex/hooks), [issue #48183](https://github.com/openai/codex/issues/48183), [issue #27833](https://github.com/openai/codex/issues/27833)). |
+| Claude hooks block with exit 2 | **Verified (docs)** | [Hooks reference](https://code.claude.com/docs/en/hooks). Any exit code other than 0 or 2 doesn't block. On Windows without Git Bash, a hook that crashes or times out *can* block. |
+| `codex-plugin-cc` exists with `/codex:review`, `adversarial-review`, `rescue`, `transfer` | **Verified** | [openai/codex-plugin-cc](https://github.com/openai/codex-plugin-cc). Install with `/plugin marketplace add openai/codex-plugin-cc`, then `/plugin install codex@openai-codex`. It needs a local Codex CLI and Node 18.18 or later. `/codex:transfer` was added in v1.0.5. |
+| Plugins install from a git address | **Verified** | Same mechanism as the plugin above: `/plugin marketplace add <owner/repo>`. |
+| Dynamic workflows are off by default on Pro, and turned on in `/config` | **Verified** | [Workflows docs](https://code.claude.com/docs/en/workflows) and the settings reference. On Pro the default size is `small` from v2.1.271. |
+| ChatGPT and Codex share one Plus allowance (since December) | **Unverified** | The [OpenAI Help Center](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) describes 5-hour and weekly Codex windows. No official source for "shared with ChatGPT since December" was found; the claim comes from a blog. Treat Codex budget as tight either way. |
+| Codex CLI needs installing | **Partly wrong** | The VS Code extension bundles `codex.exe` (0.177.4), already signed in with ChatGPT, but it isn't on the PATH. The plugin expects `codex` on the PATH, so a global install (`npm i -g @openai/codex`) is still needed for Phase 4. |
+
+## Environment
+
+| Item | Value |
+| --- | --- |
+| Claude Code CLI on the PATH | **2.1.235**, older than the 2.1.277 `AGENTS.md` support |
+| Claude Code in the VS Code extension | 2.1.346 (older versions 2.1.334 and 2.1.341 are still installed) |
+| Codex | Extension `openai.chatgpt` 26.1209, bundled CLI 0.177.4, signed in |
+| Python | 3.14.3 (a real install, not the Store stub) |
+| Claude sign-in | The CLI warns the sign-in expires between **14 and 17 Dec 2026**. Run `claude auth login` soon. |
+| Settings warning | One allow rule in `~/.claude/settings.json` (a `grep` rule for the food-fasting-tracker project) has a wildcard that also approves extra options. Worth tightening. |
+
+## Bugs found
+
+1. **The memory commit can include unrelated staged changes.** `end-of-day`, `checkpoint` and `new-project` run `git add <files>`, then a plain `git commit`. Anything you had already staged goes into that commit too. This is in both the root and template copies, for example [project-template/.claude/commands/end-of-day.md:123-124](../project-template/.claude/commands/end-of-day.md). Fix: `git commit -m "..." -- <files>`. Same fix in each place.
+2. **The concentric-loops diagram is missing** from the overhaul plan; there's only a placeholder.
+3. **A stale second clone of the template** sits at `Documents/GitHub/Claude-Projects-Templates`, 6 commits behind (last commit 18 Aug). Delete it or pull it, so nobody edits the wrong copy.
+
+## Drift list (for Phase 1)
+
+| Pair | State | Action |
+| --- | --- | --- |
+| Root `.claude/commands/{checkpoint,end-of-day,new-project,start-of-day}.md` vs the `project-template/` copies | All 4 differ. The template copies are newer (23 Sep vs 8 Sep) and include everything in the root copies, with one exception below. | Keep the template versions. One rule exists only in root: **root `start-of-day` stops before pulling if there's any uncommitted work. The template version stops only when the pull refuses.** Decide which rule to keep. |
+| `library/commands/` vs template commands | `checkpoint.md` and `sync-tools.md` are identical | none |
+| `library/agents/dev-team/` vs `project-template/.claude/agents/` | Same 4 agents. The library also has a `README.md`. | none |
+| `library/skills/` vs `project-template/.claude/skills/` | Same, except `remove-ai-marks` is in the library only | Correct: not yet promoted to the template |
+
+## Compatibility list: existing projects
+
+15 projects have `/sync-tools`, and **every one** relies on the default branch having `library/agents/`, `library/commands/` and `library/skills/`:
+
+- **Claude Projects:** Business Idea Generator, Class-Helper, Craps, Finance-Class, Josh Ball Art, Master Management Tool, Solo DND, VACE VC CLass Comparison, Character Sheet 5E, GC PM APP, food-fasting-tracker APP
+- **GitHub:** Job-Funnel, Rosie-Spanish-Class, master-business-finance-program
+- **School:** MGT498 Strategic-Management
+
+4 of them have the current `sync-tools.md`. The other 11 have older wording but depend on the same folders.
+
+**Implication:** keep `library/agents/`, `library/commands/` and `library/skills/` on `main` until these projects migrate, or add the new layout next to them. Don't edit 15 projects' `/sync-tools` to point at `v1-legacy`.
+
+**Flattening the nested folder:** no shortcuts or scripts point at `Claude-Projects-Templates/Claude-Projects-Templates`. Only VS Code's recent-folders list does. Flattening is safe whenever you choose.
+
+## Acceptance checklist for the whole overhaul (adopted from Codex)
+
+- [ ] A fresh project works without access to the template repo.
+- [ ] Claude and Codex both find the intended instructions and skills.
+- [ ] Side-effecting skills need explicit invocation in both tools.
+- [ ] A failed verification blocks an automated commit, tested in both tools on Windows.
+- [ ] Unrelated staged changes stay untouched.
+- [ ] Memory archiving keeps every entry.
+- [ ] Running sync twice produces no new changes.
+- [ ] Customized files survive an upgrade.
+- [ ] A project works without Codex or the optional plugins.
+- [ ] The previous template version can be restored.
+- [ ] The 15 existing projects' `/sync-tools` still works.
+
+## Usage baseline (fill in during your next real tasks, on the current template)
+
+| Task | Type | Time | Agent calls | First-pass checks passed? | Times you stepped in | Usage seen (Claude / Codex %) | Defects only Codex found |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Small code fix |  |  |  |  |  | n/a |
+| 2 | Medium code task |  |  |  |  |  | n/a |
+| 3 | Non-code document |  |  |  |  |  | n/a |
+
+Repeat the same three task types during the pilot to compare.
+
+## Decisions for the gate (recommendations)
+
+| Question | Recommendation |
+| --- | --- |
+| Codex review: required, or skipped when Codex runs out? | It blocks shipping only for high-risk work, and only when Codex is available. Otherwise Claude's manager reviews and the report says so. |
+| Models | Sonnet for all coding and the manager. Opus only for the architect. |
+| Fix rounds | One. Drop `fix-until-green`. |
+| Router | 3 levels: Direct, Pair, High risk. Risk counts for more than file count. Questions need no routing. When usage is low, cut scope, not verification. |
+| Memory files | The main session is the only writer. Workers return summaries. |
+| Shared skills | One copy in `library/skills/`, generated into `.agents/skills/` (Codex) and `.claude/skills/` (Claude), with a header marking each copy as generated and a read-only drift check. No auto-sync at session start. |
+| Hooks | Write each guardrail once, test it in each tool on Windows, and only then call it enforced. Start with the commit-scope fix and the `.env` block. |
+| Existing projects | Keep the old `library/` folders on `main`. Don't edit the projects. |
+| Pilot | Moves to Phase 3. Two weeks: code and non-code tasks. |
+| Bitwarden sync | Back to `library/tools/` as opt-in |
+| TikTok intake, scribe agent, lanes, custom plugin, monthly tooling watch, 30-day pruning | Defer. One `library/lab/README.md` holds the candidate list. |
+| Root `start-of-day` uncommitted-work rule | Keep the stricter root rule: stop before pulling if anything is uncommitted. |
+
+## Revised rollout
+
+| Phase | Deliverable |
+| --- | --- |
+| 0. Verify | This document |
+| 1. Clean | Fix the commit-scope bug. Reconcile the drift. Remove stale docs and Cowork references. Move `reference/` and Bitwarden out of the template. Keep the old `library/` layout. |
+| 2. Foundation | `AGENTS.md` plus a `CLAUDE.md` that imports it. Canonical skills in `library/`, generated into both skill folders, with a drift check. The 3-level router in `AGENTS.md`. |
+| 3. Pilot | A fresh project for two weeks, with code and non-code tasks, logged against the baseline. |
+| 4. Harden | Hooks tested in both tools. The Codex plugin and review at high risk. Upgrade checks and a restore procedure. |
+| 5. Expand | Only what the pilot showed a need for. |
+
+## Still to do in Phase 0
+
+- [ ] Test a lone `AGENTS.md` with Claude Code 2.1.346 in a normal, non-temp folder.
+- [ ] Update the `claude` CLI (2.1.235) to match the extension, or note that the extension is the only supported entry point.
+- [ ] Renew the Claude sign-in before 14 Dec.
+- [ ] Create branch `overhaul` and commit the plan, the critique and these findings.
+- [ ] Install the Codex CLI on the PATH. This can wait until Phase 4.
+
+Sources: [Claude Code memory docs](https://code.claude.com/docs/en/memory) · [Claude Code changelog](https://code.claude.com/docs/en/changelog) · [Claude Code skills](https://code.claude.com/docs/en/skills) · [Claude Code hooks](https://code.claude.com/docs/en/hooks) · [Claude Code workflows](https://code.claude.com/docs/en/workflows) · [Codex hooks](https://developers.openai.com/codex/hooks) · [Codex issue #48183](https://github.com/openai/codex/issues/48183) · [Codex issue #27833](https://github.com/openai/codex/issues/27833) · [openai/codex-plugin-cc](https://github.com/openai/codex-plugin-cc) · [OpenAI Help: Codex with your ChatGPT plan](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)
