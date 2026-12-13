@@ -1,6 +1,6 @@
 # How this project system works
 
-Claude has no memory between sessions. Two files are its memory, and a few slash commands keep them current. This page covers the whole system: day one, every day, the optional dev team, and what `/new-project` asks and why.
+Claude has no memory between sessions. Two files are its memory, and a few skills (run as slash commands) keep them current. This page covers the whole system: day one, every day, the optional dev team, and what `/new-project` asks and why.
 
 ## The memory files
 
@@ -9,7 +9,9 @@ Claude has no memory between sessions. Two files are its memory, and a few slash
 | `project-context.md` | What the project is, where it stands, what's next. App projects also record the architecture decision, tech stack and user flow. | `/end-of-day` and `/checkpoint` |
 | `project-memory.md` | Decisions, reasoning and context from each session, newest first | `/end-of-day` and `/checkpoint` |
 | `project-context-archive.md`, `project-memory-archive.md` | Finished tasks, change-log entries and sessions older than 7 days, moved word for word | `/end-of-day` |
-| `CLAUDE.md` | Standing rules, loaded automatically by Claude Code and every subagent | You, when you decide a rule |
+| `AGENTS.md` | Standing rules, shared by Claude Code and Codex | You, when you decide a rule |
+| `CLAUDE.md` | Imports `AGENTS.md`, plus a few Claude-only notes | Rarely |
+| `codex-handoff.md` | Summaries of work Codex did, waiting for `/end-of-day` to fold them into memory | Codex |
 
 `/start-of-day` reads the files. You only edit them by hand to correct something.
 
@@ -37,26 +39,30 @@ The memory commits include only the memory files. Anything else you have staged 
 
 Paste `Project-Instructions.txt` into the Claude Project's instructions box once. At the start of each Chat session, paste `project-context.md` so Chat knows where the project stands.
 
+## Codex
+
+Codex reads the same `AGENTS.md` and memory files, so it can pick up when Claude's usage runs out, or review High-risk work. It sees the shared skills in `.agents/skills/` (`start-of-day`, `audit-phase`, `markitdown`, `publish-to-github`). It never edits the memory files: it writes a summary to `codex-handoff.md`, and the next `/end-of-day` folds that into `project-memory.md`. In PowerShell, run `codex.cmd`.
+
 ## The dev team (optional)
 
-`/dev-team [easy|medium|hard] [spec:<doc or section>] <task>` splits feature work across four subagents. It isn't worth it for small, well-defined edits.
+`/dev-team [direct|pair|high] [spec:<doc or section>] <task>` splits feature work across four subagents. It isn't worth it for small, well-defined edits.
 
 | Role | Job | Can edit? |
 | --- | --- | --- |
 | architect | Plans the approach. Skipped when a spec or plan already exists. | No |
 | coder | Implements the plan | Yes |
 | tester | Verifies independently, from the diff, not the coder's report | No |
-| manager | Reviews plan, diff and test results against the original ask (HARD only) | No |
+| manager | Reviews plan, diff and test results against the original ask (High risk only) | No |
 
 The tester and manager are read-only on purpose: an agent grading its own work talks itself past its own mistakes.
 
-**Sizes:**
+**Levels** (risk decides, not file count; the full table is in `AGENTS.md`):
 
-- **easy:** done directly in the session, plus a check.
-- **medium:** coder, then tester.
-- **hard:** coder, then tester, then manager.
+- **direct:** done in the session, plus a check.
+- **pair:** coder, then tester.
+- **high:** the plan is shown and waits for Josh's approval, then coder, tester and manager.
 
-With no size given, Claude picks one and says why.
+The old names `easy`, `medium` and `hard` still work. With no level given, Claude picks one and says why. Only the architect runs on Opus; the others run on Sonnet.
 
 **Fix rounds:** one. If notes remain after one fix round, it stops and shows you the unresolved notes instead of looping.
 
@@ -91,6 +97,6 @@ It first asks whether this is an app (something that runs in a browser) or anoth
 
 ## More tools
 
-- `/sync-tools` pulls the latest agents, skills and commands from `library/` in the Claude-Projects-Templates repo. It asks before overwriting anything you've customized.
+- `/sync-tools` pulls the latest skills and dev-team agents from `library/` in the Claude-Projects-Templates repo, for both Claude and Codex. It never overwrites a file you've edited without asking.
 - The skills `markitdown`, `audit-phase` and `publish-to-github` ship with the template. See `.claude/skills/`.
 - API-key syncing through Bitwarden is opt-in. Copy it from `library/tools/bitwarden-env-sync/` in the templates repo when a project needs it.

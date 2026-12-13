@@ -1,0 +1,10 @@
+{
+  "source": "library/agents/dev-team",
+  "generator": "scripts/build_template.py",
+  "files": {
+    "architect.md": "75655c9e1d343c68f19202020b2bd53e937d9840cf3e2f1a640920bf47be8e84",
+    "coder.md": "8ecf54ef92851e6bf3e2119a10f1ae32790204aaf36f15f211b81d17b8f7099a",
+    "manager.md": "a63fcd158a3b1a8bcadf6522c07f6a14017926fbb1178ce112d320ddb6c58027",
+    "tester.md": "7ba068fa1143c776a170d55546068776a520f9373ca5dca48819f0bdc874de51"
+  }
+}

@@ -1,6 +1,6 @@
 # Claude Project Template
 
-A project system for Claude Code and Chat that keeps context between sessions, for apps and general projects alike.
+A project system for Claude Code, Codex and Chat that keeps context between sessions, for apps and general projects alike.
 
 Full guide: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 
@@ -16,7 +16,7 @@ Full guide: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 
 **Every day after that:** `/start-of-day`, work, `/end-of-day`. Run `/checkpoint` before any `/clear`.
 
-## Commands
+## Skills (run as slash commands)
 
 | Command | When |
 | --- | --- |
@@ -24,7 +24,7 @@ Full guide: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 | `/start-of-day` | Every session start |
 | `/end-of-day` | Every session end |
 | `/checkpoint` | Mid-session, before `/clear` |
-| `/dev-team` | Optional: multi-step feature work, using the architect, coder, tester and manager subagents |
+| `/dev-team` | Optional: Pair and High-risk work through the architect, coder, tester and manager subagents |
 | `/sync-tools` | Optional: pull the latest tools from `library/` in the templates repo |
 
 ## What lives where
@@ -32,9 +32,9 @@ Full guide: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 ```text
 your-project/
   .claude/
-    agents/        architect, coder, tester, manager (used by /dev-team)
-    commands/      the six commands above
-    skills/        markitdown, audit-phase, publish-to-github
+    agents/        architect, coder, tester, manager (generated; used by /dev-team)
+    skills/        the six skills above + markitdown, audit-phase, publish-to-github (generated)
+  .agents/skills/  the skills Codex can use (generated)
   Tools/           capture_pages (screenshot helper)
   docs/
     HOW-IT-WORKS.md        the full guide
@@ -42,7 +42,9 @@ your-project/
   project-memory.md        session memory (updated by /end-of-day)
   project-context-archive.md  finished tasks, old change log
   project-memory-archive.md   sessions older than 7 days
-  CLAUDE.md                standing rules, auto-loaded by Claude Code
+  AGENTS.md                standing rules, shared by Claude Code and Codex
+  CLAUDE.md                imports AGENTS.md, plus Claude-only notes
+  codex-handoff.md         Codex's work summaries, folded into memory by /end-of-day
   Project-Instructions.txt paste into your Claude Project's instructions box
 ```
 

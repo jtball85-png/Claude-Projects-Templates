@@ -1,6 +1,7 @@
 ---
 name: start-of-day
 description: Start of session orientation — pull the latest from GitHub, read project-context.md and project-memory.md, confirm understanding, and ask what we're working on today.
+disable-model-invocation: true
 ---
 
 # Start of Day — Session Orientation
@@ -50,6 +51,7 @@ These files grow over time, so don't `cat` them whole. Read only:
 
 - `project-context.md`: from the top through the end of the "What's next" section (find the line number of the next `## ` heading after `## What's next` with Grep, then Read up to it).
 - `project-memory.md`: the header, the "Key decisions" section and the newest `## Session` entry only.
+- `codex-handoff.md`, if it has entries below its header: work Codex did since the last Claude session. Mention it in the orientation summary. Don't edit the file; `/end-of-day` folds it into memory.
 
 Older sessions are in `project-memory-archive.md`; completed tasks, older change-log entries and resolved issues are in `project-context-archive.md`. Read those only when something specific needs them.
 
@@ -71,6 +73,7 @@ After reading both files, give the user a short orientation summary in this exac
 **Where we left off:** [1–2 sentences from the "Where we left off" section]
 **What's next:** [list the open tasks from "What's next"]
 **Last session memory:** [1–2 sentences summarizing the most recent entry in project-memory.md]
+**Codex work since then:** [only if codex-handoff.md has entries — one line each]
 ---
 
 Omit the Architecture and Tech stack lines entirely for projects that don't have those sections — don't show them as empty.

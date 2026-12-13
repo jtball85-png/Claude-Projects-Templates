@@ -1,7 +1,10 @@
 ---
 name: new-project
 description: New project setup — determine whether this is an app/browser-based project or something else, interview the user accordingly, fill out project-context.md, create project-memory.md, and commit both.
+disable-model-invocation: true
 ---
+
+<!-- Generated from library/skills/new-project by scripts/build_template.py. Edit the library copy, then rerun the script. -->
 
 # New Project Setup
 
@@ -309,8 +312,8 @@ git rev-parse --is-inside-work-tree || git init
 Then commit:
 
 ```bash
-git add project-context.md project-memory.md project-context-archive.md project-memory-archive.md CLAUDE.md
-git commit -m "New [app ]project initialized — [Project Name]" -- project-context.md project-memory.md project-context-archive.md project-memory-archive.md CLAUDE.md
+git add project-context.md project-memory.md project-context-archive.md project-memory-archive.md codex-handoff.md AGENTS.md CLAUDE.md
+git commit -m "New [app ]project initialized — [Project Name]" -- project-context.md project-memory.md project-context-archive.md project-memory-archive.md codex-handoff.md AGENTS.md CLAUDE.md
 ```
 
 The `--` and file list make the commit include only these files, even if other changes are already staged.

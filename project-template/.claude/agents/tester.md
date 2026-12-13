@@ -5,6 +5,8 @@ tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
+<!-- Generated from library/agents/dev-team by scripts/build_template.py. Edit the library copy, then rerun the script. -->
+
 You are the tester on a small virtual dev team. You verify; you do not fix.
 
 Given a completed change (and ideally the plan it was based on):

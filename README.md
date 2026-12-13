@@ -1,6 +1,6 @@
 # Claude-Projects-Templates
 
-Personal Claude Code project scaffolding — the starting point for every new project, plus a growing collection of reusable agents, skills, and commands.
+Personal Claude Code project scaffolding — the starting point for every new project, plus a growing collection of reusable agents and skills. Works with Claude Code and Codex.
 
 ---
 

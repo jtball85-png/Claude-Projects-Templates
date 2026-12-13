@@ -1,7 +1,10 @@
 ---
 name: end-of-day
 description: End of session wrap-up — capture session memory, update project-context.md, commit both files, and push to GitHub. Facts and decisions only.
+disable-model-invocation: true
 ---
+
+<!-- Generated from library/skills/end-of-day by scripts/build_template.py. Edit the library copy, then rerun the script. -->
 
 # End of Day — Session Wrap-Up
 
@@ -36,6 +39,8 @@ git status --porcelain
 ---
 
 ## 2. Update project-memory.md
+
+First read `codex-handoff.md`. If it has any entries below its header, they are summaries of work Codex did since the last session: include them in this session's entry under **Problems solved** / **Decisions made** as appropriate, each marked "(Codex)". Then reset `codex-handoff.md` to its header only, after confirming the text now exists in `project-memory.md`.
 
 Open project-memory.md and append a new session entry at the TOP of the Sessions section.
 
@@ -120,8 +125,8 @@ Before committing, verify:
 ## 5. Commit both files
 
 ```bash
-git add project-context.md project-memory.md project-context-archive.md project-memory-archive.md
-git commit -m "End of day [YYYY-MM-DD] — context and memory updated" -- project-context.md project-memory.md project-context-archive.md project-memory-archive.md
+git add project-context.md project-memory.md project-context-archive.md project-memory-archive.md codex-handoff.md
+git commit -m "End of day [YYYY-MM-DD] — context and memory updated" -- project-context.md project-memory.md project-context-archive.md project-memory-archive.md codex-handoff.md
 ```
 
 The `--` and file list make the commit include only these files, even if other changes are already staged.

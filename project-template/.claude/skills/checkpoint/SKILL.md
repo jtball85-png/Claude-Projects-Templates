@@ -1,7 +1,10 @@
 ---
 name: checkpoint
 description: A stripped-down /end-of-day for use mid-session, any time you're about to /clear — same memory capture, none of the ceremony.
+disable-model-invocation: true
 ---
+
+<!-- Generated from library/skills/checkpoint by scripts/build_template.py. Edit the library copy, then rerun the script. -->
 
 # Checkpoint
 

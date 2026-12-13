@@ -1,0 +1,72 @@
+---
+name: sync-tools
+description: Pull the latest skills and dev-team agents from library/ in the Claude-Projects-Templates repo into this project, for both Claude (.claude/skills) and Codex (.agents/skills). Never overwrites anything customized here without asking first.
+disable-model-invocation: true
+---
+
+# Sync Tools: pull the latest from library/
+
+Execute these steps in order. Do not skip the confirmation step.
+
+This is for projects made from the template after Dec 2026, which have `.claude/skills/start-of-day/`. An older project (with `.claude/commands/start-of-day.md` instead) uses its own `/sync-tools` command. Don't run this one there; tell Josh and stop.
+
+## 1. Fetch the library
+
+```bash
+git clone --depth 1 https://github.com/jtball85-png/Claude-Projects-Templates.git .sync-tools-tmp
+```
+
+If the clone fails (auth, network, repo not found), stop and show Josh the exact error.
+
+## 2. Dry run
+
+```bash
+python .sync-tools-tmp/scripts/build_template.py --dest .
+```
+
+It changes nothing. It lists each skill or agent group that differs, with one status per file:
+
+| Status | Meaning |
+| --- | --- |
+| `new` | In the library, not here yet |
+| `update` | The library moved on, and this project's copy is unedited, so it's safe to update |
+| `customized` | Edited in this project. Updating would overwrite those edits. |
+| `remove` | Dropped from the library, unedited here |
+| `orphan-customized` | Dropped from the library, but edited here |
+| `extra` | A file here the library never had |
+| `stale` | A whole generated skill the library no longer ships |
+
+If it prints "Everything is up to date", clean up (step 5) and stop.
+
+## 3. Show Josh and ask
+
+Show the list as a short table. `new`, `update` and `remove` are applied by default; say so.
+
+For each unit with `customized` (or `orphan-customized` / `extra`) files, ask:
+
+"`[unit]` has local edits. Keep yours, take the library version (your edits are lost), or see the diff first?"
+
+To show a diff: `git diff --no-index <this project's file> <the library file under .sync-tools-tmp/library/>`.
+
+## 4. Apply
+
+```bash
+python .sync-tools-tmp/scripts/build_template.py --dest . --apply --force <unit> <unit>
+```
+
+Pass `--force` only with the units Josh chose to overwrite (for example `claude:dev-team`, or just `dev-team` for every copy of it). Leave `--force` off when he chose none. Customized files that weren't forced stay as they are.
+
+`stale` folders are never deleted automatically. If Josh wants one gone, delete that folder.
+
+## 5. Clean up
+
+Delete `.sync-tools-tmp`, always, whether earlier steps succeeded, failed or were skipped.
+
+## 6. Report
+
+In a few lines: what was added, updated and removed, which customized files were kept, and that nothing outside `.claude/skills/`, `.agents/skills/` and `.claude/agents/` was touched. Commit only those paths:
+
+```bash
+git add -A -- .claude/skills .agents/skills .claude/agents
+git commit -m "Sync tools from library" -- .claude/skills .agents/skills .claude/agents
+```

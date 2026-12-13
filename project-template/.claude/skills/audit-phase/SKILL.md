@@ -3,6 +3,8 @@ name: audit-phase
 description: Audit a completed build phase against its spec requirements and its own status-doc claims — catches implementation gaps, deferred work masquerading as done, and project-context.md/project-memory.md drift. Use when the user asks to audit, review, or verify a phase, or before marking a phase complete.
 ---
 
+<!-- Generated from library/skills/audit-phase by scripts/build_template.py. Edit the library copy, then rerun the script. -->
+
 # Audit a Phase
 
 Verifies that a phase project-context.md claims is "done" actually is — against the
