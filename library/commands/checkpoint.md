@@ -67,8 +67,10 @@ Leave **What's next** alone unless something on it was just finished.
 
 ```bash
 git add project-context.md project-memory.md project-context-archive.md project-memory-archive.md
-git commit -m "Checkpoint [YYYY-MM-DD] — mid-session save"
+git commit -m "Checkpoint [YYYY-MM-DD] — mid-session save" -- project-context.md project-memory.md project-context-archive.md project-memory-archive.md
 ```
+
+The `--` and file list make the commit include only these files, even if other changes are already staged.
 
 Then check for a remote before pushing:
 

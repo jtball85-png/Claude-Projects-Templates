@@ -121,10 +121,12 @@ Before committing, verify:
 
 ```bash
 git add project-context.md project-memory.md project-context-archive.md project-memory-archive.md
-git commit -m "End of day [YYYY-MM-DD] — context and memory updated"
+git commit -m "End of day [YYYY-MM-DD] — context and memory updated" -- project-context.md project-memory.md project-context-archive.md project-memory-archive.md
 ```
 
-Verify clean state:
+The `--` and file list make the commit include only these files, even if other changes are already staged.
+
+Verify the memory files are committed (other work in progress may still show as changed, which is fine):
 ```bash
 git status
 ```

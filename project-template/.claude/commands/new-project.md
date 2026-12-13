@@ -318,8 +318,10 @@ Then commit:
 
 ```bash
 git add project-context.md project-memory.md project-context-archive.md project-memory-archive.md CLAUDE.md
-git commit -m "New [app ]project initialized — [Project Name]"
+git commit -m "New [app ]project initialized — [Project Name]" -- project-context.md project-memory.md project-context-archive.md project-memory-archive.md CLAUDE.md
 ```
+
+The `--` and file list make the commit include only these files, even if other changes are already staged.
 
 Use "New app project initialized" for app projects, "New project initialized" for general ones.
 
