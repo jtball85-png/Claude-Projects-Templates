@@ -92,6 +92,22 @@
 
 Repeat the same three task types during the pilot to compare.
 
+### Pilot log: Eye in the Sky (Phase 3)
+
+The baseline rows above were never filled in, so these can't be compared with them yet. Times are PST. "Stepped in" counts Josh's decisions and hands-on actions; push approvals aren't counted.
+
+| Task | Type | Time | Agent calls | First-pass checks passed? | Times you stepped in | Usage seen (Claude / Codex %) | Defects only Codex found |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| P1 (Gate 1) | Direct: `/new-project`, `## Gates` section, GitHub repo | ~8 min (13 Dec 16:38–16:46) | 0 | Yes. Gate 1 tester: 6/6 pass, 3 minor doc notes, 2 fixed in one round | 2 (pasted the setup answers, confirmed the draft) | Not recorded (VS Code has no status line) / 0 | n/a |
+| P2 (Gate 1) | Pair: `capture/README.md` via `/dev-team pair` | ~2 min (17:05–17:07) | 2 (coder, tester) | Yes, 5/5 | 1 (picked the task) | Not recorded / 0 | n/a |
+| P3 (Gate 1) | Non-code: `docs/data-sources.md` research brief (VS Code + terminal capture) | ~34 min (16:46–17:20), mostly waiting on Josh's actions | 1 (Gate 1 tester, shared with P1) | Yes (same tester pass) | 4 (reloaded VS Code, "write it now", ran the terminal session, confirmed done) | 7% 5-hour, 10% weekly at 17:18 / 0 | n/a |
+
+Friction seen in Gate 1:
+- `/dev-team` with only a level (`pair`) and no task stops to ask for a task.
+- Settings changes don't reach a running VS Code session until the window is reloaded.
+- The VS Code extension has no status line, so usage % can't be logged from VS Code.
+- In the session that adds or removes hooks, every tool call shows a hook error until the window is reloaded.
+
 ## Decisions for the gate (all 12 approved 13 Dec; see the revised overhaul plan)
 
 | Question | Recommendation |
