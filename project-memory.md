@@ -19,6 +19,37 @@ project-context.md doesn't hold. It is Claude's memory between sessions.
 
 ## Sessions
 
+## Session — 2026-12-13 (Phase 3 start)
+
+**Focus:** Phase 3 pilot. Josh chose the project: the "Eye in the Sky" dashboard, a local page that watches the active Claude Code project (gate and step, running agent, context use, Claude and OpenAI usage, git state).
+
+**Decisions made:**
+- Gate 0 plan approved, with gates 0–6. It is saved as `docs/plan.md` in the pilot project, and as `C:\Users\204Student\.claude\plans\phase-3-project-idea-async-llama-of-745f04fd-8755-4626-81c8-d036a028ed39.md`.
+- Pilot location: `C:\Users\204Student\Documents\Claude Projects\eye-in-the-sky`. The template is copied there; `/new-project` hasn't run yet.
+- The `/checkpoint` and `/start-of-day` changes that write the status file go in the pilot project's own copies only. A `library/lab/README.md` entry follows at Gate 5. The reason: the template stays untouched until the pilot proves the idea.
+- Whether Josh uses an OpenAI API key is logged as an open question in `docs/overhaul-plan.md`. Until then, API spend shows marked sample data.
+- No custom VS Code plugin. Live data comes from Claude Code hooks and the status line, and VS Code's built-in Simple Browser can show the dashboard.
+
+**Problems solved:**
+- Data sources researched:
+  - The status line stdin JSON has `context_window.used_percentage` and `rate_limits.five_hour` / `seven_day` (`used_percentage`, `resets_at`). It has no field for a running subagent.
+  - The `SubagentStart` / `SubagentStop` hooks give `agent_type`.
+  - Codex's local `~/.codex/sessions/**/rollout-*.jsonl` files hold `rate_limits.primary` (5-hour) and `secondary` (weekly) `used_percent`, plus `token_count` events. Verified locally; OpenAI doesn't document these fields.
+  - OpenAI's Usage and Costs API needs an Admin key and covers only API-platform usage.
+  - No `statusLine` is configured in `~/.claude/settings.json` yet.
+
+**Approaches discussed:**
+- Step % complete comes from a `PostToolUse` hook on Claude's task-list tool, falling back to the step's checkboxes. The clocks come from hook timestamps and count up in the browser. All hooks append to `.eye/events.jsonl`.
+
+**Left unresolved:**
+- Josh runs `/new-project` in a new VS Code window opened in the eye-in-the-sky folder, then continues Gate 1 there.
+- Gate 1 must check whether the VS Code extension runs the status line command at all. If it doesn't, the Claude 5-hour and weekly panels show "terminal session only".
+- Still open from earlier: root `project-context.md` sections that describe the repo as it was before the overhaul.
+
+**Files changed this session:**
+ docs/overhaul-plan.md | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
 ## Session — 2026-12-13
 
 **Focus:** Review Codex's critique of the overhaul plan, plan and run Phase 0, then Phases 1 and 2 of the template overhaul. Full detail is in the checkpoint entry below.
