@@ -57,6 +57,9 @@ Earlier open questions are settled:
 - **TikTok intake:** deferred (decision 11).
 - **Bitwarden:** opt-in (decision 10).
 
+Open questions:
+- **OpenAI API key (raised in the Phase 3 pilot, 13 Dec):** Josh doesn't yet know whether he uses an OpenAI API key (pay-per-use) as well as Codex through ChatGPT. Should `/new-project` ask this? If a project does use one, how does the template handle an organization Admin key? OpenAI's Usage and Costs API needs one, and it should live only in `.env`. Until this is decided, the pilot dashboard shows API spend as marked sample data.
+
 ## The router: 3 levels
 
 `AGENTS.md` holds this table. Every task states its level and why in one line ("Pair: new behavior in two files"). Override by naming a level.
@@ -181,7 +184,7 @@ See [phase-0-findings.md](phase-0-findings.md):
 
 ### Phase 3: Pilot (two weeks)
 
-- [ ] Create a fresh sample project from the template with `/new-project`.
+- [ ] Create a fresh sample project from the template with `/new-project`. Project: "Eye in the Sky" dashboard, `Documents\Claude Projects\eye-in-the-sky` (folder copied 13 Dec; plan in its `docs/plan.md`).
 - [ ] Run at least one Direct, one Pair and one High-risk task, plus one non-code task (a document or research brief).
 - [ ] Log each task in the baseline table in `phase-0-findings.md`.
 - [ ] Run Codex review by hand (`codex.cmd review`) on the High-risk task, and record what only Codex caught.
