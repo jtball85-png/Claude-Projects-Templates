@@ -101,12 +101,21 @@ The baseline rows above were never filled in, so these can't be compared with th
 | P1 (Gate 1) | Direct: `/new-project`, `## Gates` section, GitHub repo | ~8 min (13 Dec 16:38–16:46) | 0 | Yes. Gate 1 tester: 6/6 pass, 3 minor doc notes, 2 fixed in one round | 2 (pasted the setup answers, confirmed the draft) | Not recorded (VS Code has no status line) / 0 | n/a |
 | P2 (Gate 1) | Pair: `capture/README.md` via `/dev-team pair` | ~2 min (17:05–17:07) | 2 (coder, tester) | Yes, 5/5 | 1 (picked the task) | Not recorded / 0 | n/a |
 | P3 (Gate 1) | Non-code: `docs/data-sources.md` research brief (VS Code + terminal capture) | ~34 min (16:46–17:20), mostly waiting on Josh's actions | 1 (Gate 1 tester, shared with P1) | Yes (same tester pass) | 4 (reloaded VS Code, "write it now", ran the terminal session, confirmed done) | 7% 5-hour, 10% weekly at 17:18 / 0 | n/a |
+| P4 (Gate 2) | Pair: dashboard skeleton on sample data (`serve.py`, `collect.py`, `index.html`, `verify.py`), architect skipped (spec existed) | ~22 min (14 Dec 16:09–16:31) | ~5 (coder, tester, coder fix, tester re-test, then a port-bug fix); exact count not recorded | No. Tester left fix notes; after the fix round a port bug (silent bind to a busy port on Windows) surfaced only when the page was opened in a browser | 2 (approved the gate, approved an extra fix round beyond the one-round rule) | Not recorded / 0 | n/a (no Codex review at Pair) |
+| P5 (Gate 2 extra) | Pair: Claude vs Codex UI design competition, merged into `index.html` | ~50 min (15 Dec 13:59–14:49) | Not recorded (Claude side); Codex run 4 times (2 designs, judging, review) | No. Codex review found 7 issues (2 high: false "All clear", stale data looking fresh after a render failure); tester also reported issues; all fixed in one round. Which ones only Codex found wasn't recorded | Not recorded | Not recorded / not recorded | 7 found by Codex; overlap with the tester not recorded |
+| P6 (Gate 3) | Pair: live local data (git, context and memory files, `gh` PRs, last test run, Codex usage), architect skipped (spec existed) | ~80 min (15 Dec ~15:00–16:22), incl. waiting on Josh; ~13 min of agent run time | 4 (coder, tester, coder fix, tester re-test) | Yes. Tester PASS 53/53 with 5 minor findings; Josh chose a fix round for 4 of them; re-test PASS 58/58 plus real-tool checks (`gh` missing, bad token, changed Codex format, detached and empty repos) | 2 ("gate 3 go", "tackle small issues and check the not-checked items") | Not recorded / 17% 5-hour, 3% weekly (Codex, read by the dashboard) | n/a (no Codex review at Pair) |
 
 Friction seen in Gate 1:
 - `/dev-team` with only a level (`pair`) and no task stops to ask for a task.
 - Settings changes don't reach a running VS Code session until the window is reloaded.
 - The VS Code extension has no status line, so usage % can't be logged from VS Code.
 - In the session that adds or removes hooks, every tool call shows a hook error until the window is reloaded.
+
+Friction seen in Gates 2–3:
+- Subagent reports under-disclose changed tests: in Gate 3 the coder disclosed one renamed test, and the tester found two more whose expected values changed. The independent test pass caught it, as intended.
+- Agent call counts and Claude usage % aren't captured anywhere automatically, so these rows rely on notes; Gate 4's event log should fix that.
+- Browser-only bugs (Gate 2's port clash) slip past unit tests; the Gate 3 tester's headless-Edge screenshot step caught nothing new but is now part of the check.
+- Headless Edge screenshots only work from PowerShell, not Git Bash.
 
 ## Decisions for the gate (all 12 approved 13 Dec; see the revised overhaul plan)
 
