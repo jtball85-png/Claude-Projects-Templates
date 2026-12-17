@@ -17,3 +17,4 @@ Ideas wait here until a real project shows the need. Moving one into the templat
 | Packaging the library as a Claude plugin | Wait until distribution becomes painful | Overhaul plan |
 | Monthly tooling watch (Claude Code + Codex changelogs) | Not needed until the template is stable | Overhaul plan |
 | `/retro` auto-pruning of unused tools | Rarely used tools can still matter; `/retro` recommends, never prunes | Codex critique |
+| Status file written by the rituals (`/checkpoint` and `/start-of-day` write `.eye/status.json` for a dashboard) | On trial in the Eye in the Sky pilot from 2026-12-17; only one project reads it so far | Eye in the Sky Gate 5 |
