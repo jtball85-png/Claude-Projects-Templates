@@ -229,6 +229,9 @@ Josh closed this gate on 24 Dec and approved Phase 4. The baseline comparison wa
   - A command with one unclosed quote and about 40,000 escaped quotes is slow enough to time out, and then it isn't checked.
   - `git --work-tree=<folder>` isn't followed: paths are judged from the folder the command runs in.
   - Inside a `secrets` folder that isn't in a Git repo, a session that starts there can change its files.
+  - After a command enters a `secrets` folder, the guard doesn't notice it leaving through `popd`, `cd -` or the end of `( )`, so a later write in the same command can be blocked. Run the write as its own command.
+  - From inside a `secrets` folder, `> $null`, `> "$LOG"` and similar can be blocked.
+  - Links into a `secrets` folder under another name, wildcards in the folder's name (`sec*/`), and a separate repo inside it aren't recognized.
   - `.env.example.local` counts as a secret file.
 
 ### Phase 5: Expand
