@@ -63,7 +63,9 @@ def skill_unit(name: str, dest_root: Path, target: str) -> Unit:
         sys.exit(f"manifest lists skill {name!r} but {src}/SKILL.md is missing")
     rel_src = f"library/skills/{name}"
     unit = Unit(f"{target}:{name}", rel_src, dest_root / TARGET_DIRS[target] / name)
-    for f in sorted(p for p in src.rglob("*") if p.is_file()):
+    # Sort by text, not by Path: Windows compares paths without case, which
+    # would reorder the lock files between computers.
+    for f in sorted((p for p in src.rglob("*") if p.is_file()), key=lambda p: p.relative_to(src).as_posix()):
         rel = f.relative_to(src).as_posix()
         data = norm(f.read_bytes())
         if rel == "SKILL.md":
@@ -76,7 +78,7 @@ def agents_unit(group: str, dest_root: Path) -> Unit:
     src = LIBRARY / "agents" / group
     rel_src = f"library/agents/{group}"
     unit = Unit(f"agents:{group}", rel_src, dest_root / ".claude" / "agents")
-    for f in sorted(src.glob("*.md")):
+    for f in sorted(src.glob("*.md"), key=lambda p: p.name):
         if f.name.lower() == "readme.md":
             continue
         unit.files[f.name] = with_marker(norm(f.read_bytes()).decode("utf-8"), rel_src).encode("utf-8")
