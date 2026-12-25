@@ -248,13 +248,13 @@ Josh closed this gate on 24 Dec and approved Phase 4. The baseline comparison wa
 
 ## Acceptance checklist for the whole overhaul
 
-"Script" means `scripts/acceptance.py`, which passes on Linux and Windows.
+"Script" means `scripts/acceptance.py`.
 
 - [x] A fresh project works without access to the template repo. (Script)
 - [ ] Claude and Codex both find the intended instructions and skills.
-- [x] Side-effecting skills need explicit invocation in both tools. (Script. None of them ship to Codex.)
+- [x] Side-effecting skills need explicit invocation in both tools. (Script. One exception: Claude can start `publish-to-github` itself, because `/new-project` uses it. It asks before creating anything.)
 - [ ] A failed verification blocks an automated commit, tested in both tools on Windows.
-- [x] Unrelated staged changes stay untouched. (The commit guardrail's self-test)
+- [x] Unrelated staged changes stay untouched. (The commit guardrail blocks a commit that would take them; its self-test covers this.)
 - [ ] Memory archiving keeps every entry.
 - [x] Running sync or the generator twice produces no new changes. (Script)
 - [x] Customized files survive an upgrade. (Script)

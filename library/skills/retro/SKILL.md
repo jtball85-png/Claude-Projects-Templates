@@ -47,7 +47,7 @@ At most five, the most useful first. Fewer is fine, and "nothing to change" is a
 | --- | --- | --- | --- | --- |
 
 - **Proposal:** the exact new wording, or the exact text or file to remove.
-- **Evidence:** the dates of the sessions or the commits, at least two. Never invent one. If the only evidence is what Josh just said, write "Josh, today".
+- **Evidence:** for something that keeps going wrong, the dates of the sessions or the commits, at least two. For a rule that is out of date or contradicts another, the fact that shows it is enough. Never invent evidence. If the only evidence is what Josh just said, write "Josh, today".
 - **Where:** this project, or the templates repo. Skills, agents and hooks marked "Generated from library/" belong to the templates repo: editing them here makes them `customized`, and deleting them here only lasts until the next `/sync-tools`.
 - **What it replaces:** the template's limits are `AGENTS.md` under 200 lines, about 10 skills, 5 agents and 4 hooks. At a limit, adding one means naming one to remove.
 
@@ -55,11 +55,13 @@ Then ask: "Which of these do you want? Give me the numbers, or say none."
 
 ## 4. Apply only what Josh picked
 
-- **This project:** make exactly the change shown. If it needs different wording, show it again first. To remove a file, check that Git has it (`git ls-files --error-unmatch <file>`), so it can be restored. If Git doesn't have it, say so and ask again.
-- **The templates repo:** change nothing here. Write out the proposal so Josh can paste it into a session in that repo. An idea that isn't proven yet goes to `library/lab/README.md` there.
-- Commit only the files that changed: `git commit -m "Retro [YYYY-MM-DD]: [what changed]" -- <files>`.
+First run `git status --porcelain -- <files>` for the existing files the picked proposals touch. If it lists any, stop and ask Josh: the commit would include those changes too, and a file that was never committed can't be restored once it's removed.
 
-Don't edit the memory files here. End with the line below, so the next `/checkpoint` or `/end-of-day` records it:
+- **This project:** make exactly the change shown. If it needs different wording, show it again first.
+- **The templates repo:** change nothing here. Write out the proposal so Josh can paste it into a session in that repo. An idea that isn't proven yet goes to `library/lab/README.md` there.
+- `git add` any new file, then commit only the files that changed: `git commit -m "Retro [YYYY-MM-DD]: [what changed]" -- <files>`.
+
+Don't edit the memory files here. End with the line below, and ask Josh to run `/checkpoint` before leaving this session. It goes under "Decisions made" word for word, because the next retro looks for it:
 
 "Retro [YYYY-MM-DD]: accepted [numbers and a few words each]; declined [the same]; for the templates repo [the same]."
 

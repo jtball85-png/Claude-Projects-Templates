@@ -205,11 +205,15 @@ def main() -> int:
         text = (p / ".claude/skills/dev-team/SKILL.md").read_text(encoding="utf-8")
         assert "Codex unavailable: Claude-only review" in text
 
-    @check("Skills with side effects can't be started by Claude on its own")
+    @check("Skills with side effects can't be started by Claude or Codex on their own")
     def _(tmp):
         for name in RITUALS:
             text = (REPO / "library" / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
             assert "\ndisable-model-invocation: true\n" in text.split("\n---\n")[0] + "\n", name
+        for name in (*RITUALS, "publish-to-github"):  # the same rule for Codex, for those it gets
+            if (REPO / "project-template/.agents/skills" / name).is_dir():
+                text = (REPO / "project-template/.agents/skills" / name / "agents/openai.yaml").read_text(encoding="utf-8")
+                assert "allow_implicit_invocation: false" in text, name
 
     @check("The template stays within its limits, and works on its own")
     def _(tmp):
@@ -220,7 +224,10 @@ def main() -> int:
         lines = len((p / "AGENTS.md").read_text(encoding="utf-8").splitlines())
         assert len(skills) <= 10 and len(agents) <= 5 and len(hooks) <= 4 and lines < 200, (skills, agents, hooks, lines)
         links = [f for f in git(p, "ls-files", "-s").splitlines() if f.startswith(("120000", "160000"))]
-        assert not links, links  # nothing that points back at the templates repo
+        assert not links, links
+        # only /sync-tools, and the guide's line about it, may mention the templates repo
+        named = set(git(p, "grep", "-l", "Claude-Projects-Templates", ok=False).split())
+        assert named <= {".claude/skills/sync-tools/SKILL.md", "docs/HOW-IT-WORKS.md"}, named
 
     @check("Everything older projects sync from is still in place")
     def _(tmp):
