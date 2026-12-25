@@ -10,7 +10,17 @@ Execute these steps in order. Do not skip the confirmation step.
 
 This is for projects made from the template after Dec 2026, which have `.claude/skills/start-of-day/`. An older project (with `.claude/commands/start-of-day.md` instead) uses its own `/sync-tools` command. Don't run this one there; tell Josh and stop.
 
-## 1. Fetch the library
+## 1. Check, then fetch the library
+
+```bash
+git status --porcelain -- .claude/skills .agents/skills .claude/agents
+ls -d .sync-tools-tmp
+```
+
+- If the first command lists anything, stop. Those are uncommitted changes, and the sync commit would include them. Ask Josh to commit them first.
+- If `.sync-tools-tmp` already exists, stop and show Josh what's in it. Don't delete it: this run didn't create it.
+
+Then:
 
 ```bash
 git clone --depth 1 https://github.com/jtball85-png/Claude-Projects-Templates.git .sync-tools-tmp
@@ -60,7 +70,7 @@ Pass `--force` only with the units Josh chose to overwrite (for example `claude:
 
 ## 5. Clean up
 
-Delete `.sync-tools-tmp`, always, whether earlier steps succeeded, failed or were skipped.
+Delete the `.sync-tools-tmp` that this run cloned, whether later steps succeeded, failed or were skipped. If step 1 stopped because the folder was already there, leave it alone.
 
 ## 6. Report
 

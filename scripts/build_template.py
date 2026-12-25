@@ -82,6 +82,8 @@ def agents_unit(group: str, dest_root: Path) -> Unit:
         if f.name.lower() == "readme.md":
             continue
         unit.files[f.name] = with_marker(norm(f.read_bytes()).decode("utf-8"), rel_src).encode("utf-8")
+    if not unit.files:
+        sys.exit(f"manifest lists agent group {group!r} but {src} has no agent files")
     return unit
 
 
@@ -97,7 +99,13 @@ def load_lock(unit: Unit) -> dict[str, str]:
     p = lock_path(unit)
     if not p.is_file():
         return {}
-    return json.loads(p.read_text(encoding="utf-8")).get("files", {})
+    files = json.loads(p.read_text(encoding="utf-8")).get("files", {})
+    base = unit.dest.resolve()
+    for rel in files:  # these paths can be deleted, so none may point outside the folder
+        if "\\" in rel or ":" in rel or not (base / rel).resolve().is_relative_to(base) or (base / rel).resolve() == base:
+            sys.exit(f"{p} lists a path outside its own folder: {rel!r}. Nothing was changed there. "
+                     "Restore that file from git, then run this again.")
+    return files
 
 
 def plan_units(manifest: dict, dest_root: Path, root_mode: bool) -> list[Unit]:
@@ -239,7 +247,7 @@ def main() -> int:
         drift = 0
         for root, units in all_units:
             statuses = [classify(u) for u in units]
-            drift += report(units, statuses, stale_units(root, units) if root != REPO else [], REPO)
+            drift += report(units, statuses, stale_units(root, units), REPO)
             drift += sum(1 for u in units if lock_drift(u))
         print("No drift." if drift == 0 else "\nDrift found: edit library/, then run python scripts/build_template.py")
         return 1 if drift else 0
@@ -247,11 +255,10 @@ def main() -> int:
     for root, units in all_units:
         for u in units:
             write_unit(u, classify(u), force=True)
-        if root != REPO:
-            for s in stale_units(root, units):
-                for p in sorted(s.rglob("*"), reverse=True):
-                    p.unlink() if p.is_file() else p.rmdir()
-                s.rmdir()
+        for s in stale_units(root, units):
+            for p in sorted(s.rglob("*"), reverse=True):
+                p.unlink() if p.is_file() else p.rmdir()
+            s.rmdir()
     print("Generated. Run with --check to confirm.")
     return 0
 
