@@ -222,13 +222,12 @@ Josh closed this gate on 24 Dec and approved Phase 4. The baseline comparison wa
 
 - Built: three guardrails in `library/hooks/`, switched on by `.claude/settings.json` and `.codex/hooks.json`; the Codex review step in `/dev-team`; the reviewer agent; `docs/upgrade-and-restore.md`; `scripts/acceptance.py`.
 - Different from the plan: `/dev-team` runs `codex review` itself, because the plugin blocks Claude from starting `/codex:review`. Codex hooks are in `hooks.json`, not `config.toml`. The reviewer agent is read-only by instruction, because Codex ignores a sandbox setting in agent files.
-- Review: Codex unavailable, Claude-only review. Josh approved a second fix round for the review's seven notes. All seven were fixed, but the re-test found problems the fixes introduced.
-- Open notes from the second re-test, not fixed:
-  - **High:** data in a subfolder of `secrets`, such as `secrets/prod/key.json`, can be deleted or staged by naming the subfolder. Committing it is still blocked.
-  - Medium: `git add -vf` on an ignored key gets through; only a separate `-f` or `--force` is noticed.
-  - Medium: files in `secrets` with "example", "sample" or "template" in the name count as safe, such as `secrets/template.json`.
-  - Medium: `..\ ` or `.\ ` inside quoted text switches to PowerShell parsing, which can block a harmless commit message.
-  - Low: `$( git rev-parse --show-toplevel )` with inner spaces, commands nested more than five deep, and a non-Git subfolder in Codex aren't covered. A command with thousands of `C:\` paths is slow. The `src\;` pattern has no test.
+- Review: Claude-only so far; the Codex review comes with the Windows checks. Josh approved a second and third fix round. The last re-test confirmed every fix and found nothing that should hold the work back.
+- Known limits, not fixed:
+  - After `cd` into a `secrets` folder, a subfolder of keys can be deleted by its short name (`cd vault/secrets`, then `rm -r prod`).
+  - Two heredocs on one line, an indented `"@` inside a PowerShell here-string, and some quoted Windows paths in a commit message can block a harmless command.
+  - A command with one unclosed quote and about 40,000 escaped quotes is slow enough to time out, and then it isn't checked.
+  - `.env.example.local` counts as a secret file.
 
 ### Phase 5: Expand
 
