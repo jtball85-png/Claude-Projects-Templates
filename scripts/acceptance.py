@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -171,6 +172,19 @@ def main() -> int:
                   for m, h in handlers(".claude/settings.json") if "Bash" in m]
         codex = [h["command"] for m, h in handlers(".codex/hooks.json") if "Bash" in m]
         patch = [h["command"] for m, h in handlers(".codex/hooks.json") if "apply_patch" in m]
+        def scripts(file, tool):
+            found = [name for m, h in handlers(file) if re.fullmatch(m, tool)
+                     for name in re.findall(r"guard_\w+", json.dumps(h))]
+            return sorted(found)
+        every = ["guard_commit", "guard_push", "guard_secrets"]
+        for tool in ("Bash", "PowerShell"):
+            assert scripts(".claude/settings.json", tool) == every, tool
+        for tool in ("Edit", "Write", "NotebookEdit"):
+            assert scripts(".claude/settings.json", tool) == ["guard_secrets"], tool
+        assert scripts(".codex/hooks.json", "Bash") == every
+        assert scripts(".codex/hooks.json", "apply_patch") == ["guard_secrets"]
+        for bad in (event("Bash", {"command": "echo A=1 > .env"}), event("Bash", {"command": "git commit -am x"})):
+            assert sum(answers(c, bad) for c in claude) == 1 == sum(answers(c, bad, True) for c in codex)
         assert sum(answers(c, push) for c in claude) == 1 and not any(answers(c, safe) for c in claude)
         assert sum(answers(c, push, True) for c in codex) == 1 and not any(answers(c, safe, True) for c in codex)
         assert all(answers(c, env, True) for c in patch) and patch

@@ -21,7 +21,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hook_common import bash, event_folder, git, git_commands, is_secret, run_guard, tool_input  # noqa: E402
+from hook_common import bash, event_folder, git, git_commands, is_powershell, is_secret, resolve, run_guard, tool_input  # noqa: E402
 
 CONFIG = Path("scripts") / "project-check.json"
 MAX_TIMEOUT = 540  # below the 600 s hook timeout, so this guard answers first
@@ -31,7 +31,7 @@ LONG_WITH_VALUE = {"--message", "--file", "--author", "--date", "--template", "-
                    "--reedit-message", "--fixup", "--squash", "--trailer", "--cleanup", "--pathspec-from-file"}
 SHORT_WITH_VALUE = "mFCct"
 IN_PROGRESS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
-EVERYTHING = {".", "./", ":/", "*", ":", "-A", "--all", "-u", "--update"}
+EVERYTHING = {":/", "*", ":", ":/*"}
 
 
 def parse(args: list[str]) -> dict:
@@ -73,14 +73,56 @@ def parse(args: list[str]) -> dict:
 
 
 def staged(folder: Path) -> list[str]:
-    return [p for p in (git(folder, "diff", "--cached", "--name-only", "-z") or "").split("\0") if p]
+    """Staged files, leaving out a .env that is being removed from Git: that commit is the fix."""
+    def names(*extra: str) -> list[str]:
+        return [p for p in (git(folder, "diff", "--cached", "--name-only", "-z", *extra) or "").split("\0") if p]
+    removed = {p for p in names("--no-renames", "--diff-filter=D") if is_secret(p)}
+    return [p for p in names("--no-renames") if p not in removed]
+
+
+def add_paths(args: list[str], folder: Path) -> list[str]:
+    """Full paths that one git add takes. Bare -A and -u take the whole repo."""
+    paths = [a for a in args if not a.startswith("-")]
+    broad = any(a in ("--all", "--update") or re.match(r"^-[a-zA-Z]*[Au]", a) for a in args)
+    return [a if a in EVERYTHING else str(resolve(a, folder)) for a in paths] or ([":/"] if broad else [])
+
+
+def whole_repo(path: str, top: Path, folder: Path) -> bool:
+    if path in EVERYTHING:
+        return True
+    want, root = real(resolve(path, folder)), real(top)
+    return root == want or root.startswith(want.rstrip(os.sep) + os.sep)
+
+
+def real(path) -> str:
+    return os.path.normcase(os.path.realpath(path))
+
+
+def secret_in_commit(commit: dict, added: list[str], folder: Path, top: Path) -> str | None:
+    """A secret file this commit would save, looking inside named folders too."""
+    named = [p for p in commit["paths"] if is_secret(str(resolve(p, folder)), top)]
+    if named:
+        return named[0]
+    in_index = [] if commit["paths"] and not commit["include"] else staged(folder)
+    places = [str(resolve(p, folder)) for p in commit["paths"] if p not in EVERYTHING] + added
+    found = []
+    if places:
+        listing = git(top, "status", "--porcelain", "-z", "-uall", "--no-renames", "--",
+                      *[os.path.relpath(real(p), real(top)) if p not in EVERYTHING else "." for p in places]) or ""
+        for entry in listing.split("\0"):
+            state, path = entry[:2], entry[3:]
+            if path and "D" not in state and (state != "??" or covered(path, added, top, folder)):
+                found.append(path)
+    return next((p for p in in_index + found if is_secret(p)), None)
 
 
 def covered(path: str, names: list[str], top: Path, folder: Path) -> bool:
     """True if a repo-relative path is one of the named files, or inside a named folder."""
-    full = os.path.normcase(os.path.abspath(top / path))
+    full = os.path.normcase(os.path.join(os.path.realpath(top), os.path.normpath(path)))
     for n in names:
-        want = os.path.normcase(os.path.abspath(folder / n))
+        if n in EVERYTHING:
+            return True
+        want = real(resolve(n, folder))
         if full == want or full.startswith(want + os.sep):
             return True
     return False
@@ -90,12 +132,12 @@ def scope_problem(commit: dict, added: list[str], folder: Path, top: Path) -> st
     fix = 'Name the files this task changed: git commit -m "..." -- <files>'
     if commit["all"]:
         return f"git commit -a takes every changed file. {fix}"
-    if any(p in EVERYTHING for p in commit["paths"]):
+    if any(whole_repo(p, top, folder) for p in commit["paths"]):
         return f"That commit names the whole folder. {fix}"
     if commit["paths"] and not commit["include"]:
         return None
     before = staged(folder)
-    if any(a in EVERYTHING for a in added):
+    if any(whole_repo(a, top, folder) for a in added):
         return f"git add for the whole folder, then a commit with no file list, takes everything. {fix}"
     extra = [p for p in before if not covered(p, added + commit["paths"], top, folder)]
     if extra:
@@ -151,9 +193,9 @@ def decide(event: dict):
     added: list[str] = []
     note = None
     checked: dict[Path, tuple[str, str] | None] = {}
-    for sub, args, folder in git_commands(command, event_folder(event)):
+    for sub, args, folder in git_commands(command, event_folder(event), is_powershell(event)):
         if sub in ("add", "stage", "rm", "mv"):
-            added += [a for a in args if not a.startswith("-") or a in EVERYTHING]
+            added += add_paths(args, folder)
             continue
         if sub != "commit":
             continue
@@ -162,8 +204,7 @@ def decide(event: dict):
         if commit["dry_run"] or not top_text:
             continue  # nothing is committed, or git itself will refuse
         top = Path(top_text.strip())
-        names = commit["paths"] or staged(folder) + added
-        secret = next((n for n in names if is_secret(n, top)), None)
+        secret = secret_in_commit(commit, added, folder, top)
         if secret:
             return "deny", f"Commit blocked: {secret} holds secrets and must not reach GitHub."
         git_dir = Path((git(folder, "rev-parse", "--absolute-git-dir") or "").strip())
@@ -174,8 +215,7 @@ def decide(event: dict):
             if problem:
                 return "deny", "Commit blocked. " + problem
         if commit["paths"] and not commit["include"] and all(
-                os.path.normcase(os.path.abspath(folder / p)) in
-                {os.path.normcase(os.path.abspath(top / m)) for m in MEMORY_FILES} for p in commit["paths"]):
+                real(resolve(p, folder)) in {real(top / m) for m in MEMORY_FILES} for p in commit["paths"]):
             continue  # saving memory must work even while the project is broken
         if top not in checked:
             checked[top] = run_check(top)
@@ -240,6 +280,17 @@ def selftest() -> int:
             check("commit --all", "git commit --all -m x", "deny")
             check("whole folder", "git commit -m x -- .", "deny")
             check("add everything", "git add -A && git commit -m x", "deny")
+            check("add -Av", "git add -Av && git commit -m x", "deny", "takes everything")
+            check("PowerShell .\\", "git add .\\ ; git commit -m x -- .\\", "deny", "whole folder")
+            check("full path of the repo", f'git commit -m x -- "{repo}"', "deny", "whole folder")
+            check("$PWD", 'git commit -m x -- "$PWD"', "deny", "whole folder")
+            check("timeout", "timeout 60 git commit -am x", "deny", "-a")
+            check("trailing backslash", f'Set-Location "{repo}\\"; git commit -am x', "deny", "-a")
+            check("unknown variable folder", 'cd "$SOMEWHERE" && git commit -am x', "deny", "-a")
+            check("message with substitution", 'git commit -m "$(date)" -- a.txt', None)
+            (repo / "sub").mkdir()
+            check("parent folder", "cd sub && git commit -m x -- ..", "deny", "whole folder")
+            check("one folder", "cd sub && git commit -m x -- .", None)
             check("add . in a repo with nothing else", "git add . ; git commit -m x", "deny")
             check("message mentions -a", "git commit -m '-a --all' -- a.txt", None)
             check("message flag joined", "git commit -m'-a' -- a.txt", None)
@@ -249,6 +300,18 @@ def selftest() -> int:
             check("nested shell", "bash -c 'git commit -m x'", "deny")
             check("only a mention", "echo git commit -a", None)
             check("secret file", "git commit -m x -- .env", "deny", "secrets")
+            (repo / "src" / "secrets").mkdir(parents=True)
+            (repo / "src" / "secrets" / "key.json").write_text("{}", encoding="utf-8")
+            check("secret inside a named folder", "git add src && git commit -m x -- src", "deny", "key.json")
+            check("untracked secret not added", "git commit -m x -- src a.txt", None)
+            (repo / ".env").write_text("A=1\n", encoding="utf-8")
+            run("reset", "-q")
+            run("add", "-f", ".env")
+            check("staged .env", "git commit -m x", "deny", "secrets")
+            run("commit", "-qm", "oops", "--", ".env")
+            run("rm", "-q", "--cached", ".env")
+            check("untracking .env", 'git commit -m "Stop tracking .env"', None)
+            run("commit", "-qm", "stop tracking")
             config(bad)
             check("check fails", "git commit -m x -- a.txt", "deny", "2 tests failed")
             check("memory files skip the check", "git add project-memory.md\n"

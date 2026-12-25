@@ -18,12 +18,15 @@ from pathlib import Path
 
 SHELLS = {"bash", "sh", "zsh", "dash", "pwsh", "powershell", "cmd"}
 SHELL_COMMAND_FLAGS = {"-command", "/c", "/k", "-c"}
-PREFIXES = {"sudo", "env", "command", "time", "nohup", "exec", "if", "then", "do", "else", "elif",
-            "while", "until", "!"}
+KEYWORDS = {"if", "then", "do", "else", "elif", "while", "until", "!", "try", "finally"}
+WRAPPERS = {"sudo", "env", "command", "time", "nohup", "exec", "timeout", "nice", "ionice", "stdbuf", "winpty",
+            "xargs"}
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
 SECRET_SAFE_SUFFIXES = (".example", ".sample", ".template")
-# Scripts and notes in a secrets folder (the Bitwarden sync tool keeps its scripts there).
-NOT_SECRET_TYPES = (".py", ".ps1", ".sh", ".bat", ".md")
+# Code and notes in a folder named secrets: apps have src/secrets/, and the Bitwarden tool keeps scripts there.
+NOT_SECRET_TYPES = tuple(
+    ".py .ps1 .sh .bat .cmd .md .js .jsx .mjs .cjs .ts .tsx .vue .svelte .css .html .go .rs .java .kt .cs .rb "
+    ".php .c .h .cpp .hpp .swift .dart .gitkeep .gitignore".split())
 
 
 # ---------- reading commands ----------
@@ -35,16 +38,34 @@ def strip_heredocs(text: str) -> str:
     return re.sub(r"@(['\"])[ \t]*\n.*?\n\1@", "HERESTRING", text, flags=re.S)
 
 
-def split_commands(text: str) -> list[list[str]]:
+def looks_like_powershell(text: str) -> bool:
+    r"""Codex on Windows calls every shell "Bash", so guess from cmdlets and C:\folder\ paths."""
+    return bool(re.search(r"(?:^|[\s;|&(])(?:Set|Get|New|Remove|Copy|Move|Add|Out|Clear|Rename|Push|Test)-[A-Z][a-z]", text)
+                or re.search(r"[A-Za-z]:\\[^\"'\n]*\\[\"']?\s*(?:[;|&\n]|$)", text))
+
+
+def closing(text: str, start: int, opener: str, closer: str) -> int:
+    """Index of the bracket that closes the one at `start`, or -1."""
+    depth = 0
+    for i in range(start, len(text)):
+        depth += (text[i] == opener) - (text[i] == closer)
+        if depth == 0:
+            return i
+    return -1
+
+
+def split_commands(text: str, powershell: bool = False) -> list[list[str]]:
     """Split a Bash or PowerShell line into simple commands, each a list of words.
 
-    Redirections become their own ">" or ">>" word.
+    Redirections become their own ">" word. Commands inside $(...) are listed too.
     """
     commands: list[list[str]] = []
+    nested: list[list[str]] = []
     words: list[str] = []
     word: list[str] = []
     started = False
     text = strip_heredocs(text)
+    escape = "`" if powershell else "\\"
     i, n = 0, len(text)
 
     def end_word() -> None:
@@ -60,31 +81,54 @@ def split_commands(text: str) -> list[list[str]]:
             commands.append(words.copy())
         words.clear()
 
+    def expansion(at: int) -> int:
+        """Copy ${...} or $(...) starting at `at` into the word. Returns its last index, or -1."""
+        if text[at] != "$" or at + 1 >= n or text[at + 1] not in "({":
+            return -1
+        end = closing(text, at + 1, text[at + 1], ")" if text[at + 1] == "(" else "}")
+        if end < 0:
+            return -1
+        if text[at + 1] == "(":
+            nested.extend(split_commands(text[at + 2:end], powershell))
+        word.append(text[at:end + 1])
+        return end
+
     while i < n:
         c = text[i]
+        after = text[i + 1] if i + 1 < n else ""
         if c in "'\"":
             started = True
             i += 1
             while i < n and text[i] != c:
-                if c == '"' and text[i] in "\\`" and i + 1 < n and text[i + 1] in '"$`\\':
-                    i += 1
+                if c == '"':
+                    end = expansion(i)
+                    if end >= 0:
+                        i = end + 1
+                        continue
+                    if text[i] == escape and i + 1 < n and text[i + 1] in '"$`\\':
+                        i += 1
                 word.append(text[i])
                 i += 1
-        elif c in "\\`" and i + 1 < n and text[i + 1] in "\r\n":
-            i += 2 if text[i + 1] == "\n" else 3  # line continuation
+        elif c in "\\`" and after in ("\r", "\n") and after and (c == escape or not powershell):
+            i += 2 if after == "\n" else 3  # line continuation
             continue
-        elif c == "\\" and i + 1 < n and text[i + 1] in " '\"$&;|<>()`*?!#":
-            word.append(text[i + 1])
+        elif c == escape and after and after in " '\"$&;|<>()`*?!#":
+            word.append(after)
             started = True
             i += 1
-        elif c == "&" and word and word[-1] == ">":
-            word.append(c)
+        elif c == "$" and after in ("(", "{") and after:
+            end = expansion(i)
+            started = True
+            if end < 0:
+                word.append(c)
+            else:
+                i = end
         elif c == ">":
             if started and "".join(word) not in ("1", "2", "&", "*"):
                 end_word()
             word.clear()
             started = False
-            if i + 1 < n and text[i + 1] == ">":
+            if after == ">":
                 i += 1
             if i + 1 < n and text[i + 1] == "|":
                 i += 1
@@ -94,8 +138,12 @@ def split_commands(text: str) -> list[list[str]]:
                     i += 1
                 continue
             words.append(">")
-        elif c == "&" and i + 1 < n and text[i + 1] == ">":
+        elif c == "&" and after == ">":
             pass  # &> file: the ">" is handled next
+        elif c == "{" and started and re.match(r"\{[^\s{}]*\}", text[i:]):  # HEAD@{1}, src/{a,b}
+            end = text.index("}", i)
+            word.append(text[i:end + 1])
+            i = end
         elif c in ";|&(){}\n\r`":
             end_command()
         elif c in " \t":
@@ -108,7 +156,7 @@ def split_commands(text: str) -> list[list[str]]:
             started = True
         i += 1
     end_command()
-    return commands
+    return nested + commands
 
 
 def program(word: str) -> str:
@@ -117,44 +165,64 @@ def program(word: str) -> str:
 
 
 def strip_prefixes(words: list[str]) -> list[str]:
+    """Drop VAR=x, sudo, timeout 60 and similar, leaving the real command."""
     i = 0
-    while i < len(words) and (words[i].lower() in PREFIXES or re.match(r"^[A-Za-z_]\w*\+?=", words[i])):
-        i += 1
+    while i < len(words):
+        if words[i].lower() in KEYWORDS or re.match(r"^[A-Za-z_]\w*\+?=", words[i]):
+            i += 1
+        elif program(words[i]) in WRAPPERS:
+            rest = words[i + 1:]
+            target = next((k for k, w in enumerate(rest[:8]) if program(w) == "git"), None)
+            i += 1
+            if target is not None:
+                return words[i + target:]
+            while i < len(words) and re.match(r"^(-.*|\d+(\.\d+)?[smhd]?)$", words[i]):
+                i += 1
+        else:
+            break
     return words[i:]
 
 
-def simple_commands(command, cwd: Path, depth: int = 0):
+def simple_commands(command, cwd: Path, powershell: bool = False, depth: int = 0):
     """Yield (words, folder) for every simple command, following cd and nested shells."""
     if isinstance(command, list):
         groups = [[str(w) for w in command]]
     else:
-        groups = split_commands(str(command))
+        text = str(command)
+        groups = split_commands(text, powershell or looks_like_powershell(text))
     here = cwd
     for raw in groups:
         words = strip_prefixes(raw)
         if not words:
             continue
         name = program(words[0])
-        if name in ("cd", "pushd", "set-location", "sl", "chdir"):
-            target = [w for w in words[1:] if w not in ("--", "-Path", "-LiteralPath", "/d")]
+        if name in ("cd", "pushd", "set-location", "push-location", "sl", "chdir"):
+            target = [w for w in words[1:] if w.lower() not in ("--", "-path", "-literalpath", "/d")]
             if target:
-                here = resolve(target[0], here)
+                moved = resolve(target[0], here)
+                here = here if "$" in str(moved) else moved  # an unknown variable: stay put
             continue
         if name in SHELLS and depth < 3:
+            windows = name in ("cmd", "pwsh", "powershell")
             for k, w in enumerate(words[1:], start=1):
-                low = w.lower()
-                if low in SHELL_COMMAND_FLAGS or (name not in ("cmd", "pwsh", "powershell")
-                                                  and re.match(r"^-[a-z]*c$", low)):
+                if w.lower() in SHELL_COMMAND_FLAGS or not windows and re.match(r"^-[a-z]*c$", w.lower()):
                     rest = words[k + 1:]
-                    inner = rest[0] if len(rest) == 1 or name in ("bash", "sh", "zsh", "dash") and rest else rest
-                    if inner:
-                        yield from simple_commands(inner, here, depth + 1)
+                    if rest:
+                        inner = rest if windows and len(rest) > 1 else rest[0]
+                        yield from simple_commands(inner, here, windows, depth + 1)
                     break
             continue
         yield words, here
 
 
 def resolve(path: str, base: Path) -> Path:
+    known = {"PWD": str(base), "pwd": str(base), "HOME": str(Path.home()),
+             "CLAUDE_PROJECT_DIR": os.environ.get("CLAUDE_PROJECT_DIR", "")}
+
+    def value(m: re.Match) -> str:
+        return known.get(m.group(1) or m.group(2) or m.group(3)) or m.group(0)
+
+    path = re.sub(r"\$\{(\w+)\}|\$\((pwd)\)|\$(?:env:)?(\w+)", value, path).replace("\\", "/")
     if re.match(r"^/[A-Za-z](/|$)", path) and os.name == "nt":  # Git Bash: /c/Users
         path = path[1] + ":" + (path[2:] or "/")
     try:
@@ -164,9 +232,9 @@ def resolve(path: str, base: Path) -> Path:
     return p if p.is_absolute() else base / p
 
 
-def git_commands(command, cwd: Path):
+def git_commands(command, cwd: Path, powershell: bool = False):
     """Yield (subcommand, args, folder) for every git call."""
-    for words, here in simple_commands(command, cwd):
+    for words, here in simple_commands(command, cwd, powershell):
         if program(words[0]) != "git":
             continue
         i = 1
@@ -198,7 +266,7 @@ def is_secret(path: str, root: Path | None = None) -> bool:
         return True
     absolute = text.startswith("/") or re.match(r"^[A-Za-z]:", text)
     folders = parts[-2:] if absolute else parts
-    if name.endswith(NOT_SECRET_TYPES):
+    if name.endswith(NOT_SECRET_TYPES + SECRET_SAFE_SUFFIXES) or "node_modules" in parts:
         return False
     return any(p in ("secrets", ".secrets") for p in folders)
 
@@ -224,6 +292,10 @@ def read_event() -> dict:
 def tool_input(event: dict) -> dict:
     value = event.get("tool_input")
     return value if isinstance(value, dict) else {"command": value} if isinstance(value, (str, list)) else {}
+
+
+def is_powershell(event: dict) -> bool:
+    return event.get("tool_name") == "PowerShell"
 
 
 def event_folder(event: dict) -> Path:
@@ -272,5 +344,5 @@ def check_cases(name: str, cases, decide) -> int:
     return 1 if failed else 0
 
 
-def bash(command, cwd: str = ".") -> dict:
-    return {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": cwd}
+def bash(command, cwd: str = ".", tool: str = "Bash") -> dict:
+    return {"tool_name": tool, "tool_input": {"command": command}, "cwd": cwd}

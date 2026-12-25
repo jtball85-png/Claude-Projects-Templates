@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hook_common import bash, check_cases, event_folder, git_commands, run_guard, tool_input  # noqa: E402
+from hook_common import bash, check_cases, event_folder, git_commands, is_powershell, run_guard, tool_input  # noqa: E402
 
 OPTIONS_WITH_VALUE = {"-o", "--push-option", "--repo", "--receive-pack", "--exec", "--recurse-submodules"}
 REASON = ("Force-push blocked: it can erase commits on GitHub. Pull and merge instead, then push normally. "
@@ -34,7 +34,7 @@ def decide(event: dict):
     command = tool_input(event).get("command")
     if not command:
         return None
-    for sub, args, _ in git_commands(command, event_folder(event)):
+    for sub, args, _ in git_commands(command, event_folder(event), is_powershell(event)):
         if sub == "push" and forces(args):
             return "deny", REASON
     return None
@@ -48,13 +48,19 @@ def selftest() -> int:
                "GIT_SSH=x git push --force", "& 'C:\\Program Files\\Git\\bin\\git.exe' push --force",
                "git push origin main \\\n  --force", "git push origin main `\n  --force",
                ["bash", "-lc", "git push --force"], 'echo "a" && git push "--force"',
-               "if git fetch; then git push -f; fi"]
+               "if git fetch; then git push -f; fi", "timeout 60 git push --force", "sudo -u me git push -f",
+               "git push origin ${BRANCH} --force", "git push origin $(git branch --show-current) -f",
+               'git push origin "$(git branch --show-current)" --force', "git push origin HEAD@{0} -f",
+               'x="$(git push --force)"', 'Set-Location "C:\\Users\\j\\My Proj\\"; git push --force',
+               "cd C:\\proj\\; git push -f", 'cd "C:\\My Proj\\" && git push --force',
+               "foreach ($b in $x) { git push -f origin $b }"]
     allowed = ["git push", "git push -u origin main", "git push --follow-tags", "git push -o force=1",
                "git push origin feature-f", "git commit -m 'never git push --force'", "echo git push --force",
                "git commit -F - <<'EOF'\nstop using\ngit push --force\nEOF",
                "git commit -m \"$(cat <<'EOF'\nsay \"no\" to\ngit push --force\nEOF\n)\"",
-               "git log --format=%f", "rm -f push", "git push # not --force", "git push --no-force-with-lease"]
+               "git log --format=%f", 'git commit -m "say \\"git push --force\\" is bad" -- a', "timeout 5 git push", "rm -f push", "git push # not --force", "git push --no-force-with-lease"]
     cases = [(str(c), bash(c), "deny") for c in blocked] + [(str(c), bash(c), None) for c in allowed]
+    cases.append(("PowerShell tool", bash('cd ".\\my app\\"; git push -f', tool="PowerShell"), "deny"))
     cases.append(("no command", {"tool_name": "Bash", "tool_input": {}}, None))
     return check_cases("guard_push", cases, decide)
 

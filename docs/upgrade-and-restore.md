@@ -59,6 +59,10 @@ To upgrade, start with nothing uncommitted (`git status` is empty). Run the comm
 
 `/sync-tools` doesn't touch `AGENTS.md`, `CLAUDE.md` or `docs/`. Compare those by hand if you want the newer wording.
 
+## If a `.env` file was committed
+
+Run `git rm --cached .env`, add `.env` to `.gitignore`, then commit with no file list: `git commit -m "Stop tracking .env"`. Naming `.env` in that commit doesn't work. Change every key it held, because the old commits still contain them.
+
 ## Going back to the old template
 
 The version from before the overhaul is kept as tag `v1` and branch `v1-legacy`, both at commit `2150610`.

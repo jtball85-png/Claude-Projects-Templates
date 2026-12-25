@@ -3,7 +3,7 @@
 
 Self-test: python scripts/hooks/guard_secrets.py --selftest
 Reading is not covered. .env.example, .env.sample and .env.template stay editable,
-and so do scripts and notes inside a secrets folder.
+and so do code and notes inside a secrets folder.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hook_common import bash, check_cases, event_folder, git, is_secret, program, run_guard, simple_commands, tool_input  # noqa: E402
+from hook_common import bash, check_cases, event_folder, git, is_powershell, is_secret, program, run_guard, simple_commands, tool_input  # noqa: E402
 
 # Every argument of these is written or removed.
 WRITES_ALL = {"tee", "rm", "del", "erase", "touch", "truncate", "shred", "mv", "move", "ren", "rename",
@@ -42,12 +42,29 @@ def written_paths(words: list[str]) -> list[str]:
                 paths.append(args[i + 1])
         paths += plain[-1:]
     elif name in ("sed", "perl") and any(re.match(r"^-[a-zA-Z]*i|^--in-place", a) for a in args):
-        paths += plain
+        scripted = any(a in ("-e", "-f", "--expression", "--file") for a in args)
+        paths += plain if scripted else plain[1:]  # the first word is the edit itself, not a file
     elif name == "dd":
         paths += [a[3:] for a in args if a.startswith("of=")]
-    elif name == "git" and args and args[0] in ("add", "stage", "rm", "mv", "checkout", "restore"):
-        paths += plain[1:]
+    elif name == "git" and args:
+        paths += git_paths(args[0], args[1:])
     return paths
+
+
+def git_paths(sub: str, args: list[str]) -> list[str]:
+    plain = [a for a in args if not a.startswith("-")]
+    if sub in ("add", "stage", "mv"):
+        return plain
+    if sub == "rm":  # --cached leaves the file alone: it is how a tracked .env gets fixed
+        return [] if "--cached" in args else plain
+    if sub == "restore":
+        staged_only = ("--staged" in args or "-S" in args) and not ("--worktree" in args or "-W" in args)
+        return [] if staged_only else plain
+    if sub == "checkout":  # without "--", a word such as feature/secrets is a branch
+        if "--" in args:
+            return args[args.index("--") + 1:]
+        return [a for a in plain if re.split(r"[\\/]", a)[-1].lower().startswith(".env")]
+    return []
 
 
 def decide(event: dict):
@@ -58,7 +75,7 @@ def decide(event: dict):
         text = command if isinstance(command, str) else "\n".join(map(str, command))
         paths += PATCH_FILE.findall(text)
         if event.get("tool_name") != "apply_patch":
-            for words, _ in simple_commands(command, cwd):
+            for words, _ in simple_commands(command, cwd, is_powershell(event)):
                 paths += written_paths(words)
     if not paths:
         return None
@@ -84,7 +101,8 @@ def selftest() -> int:
         "secrets/key.txt", "/work/app/secrets/key.txt", ".env.", ".env::$DATA")]
     cases += [(p, edit(p), None) for p in (
         ".env.example", ".env.sample", "src/env.py", "environment.md", "docs/secrets.md", ".envrc",
-        "/home/secrets/app/deep/main.py", "secrets/pull_env_from_vault.py")]
+        "/home/secrets/app/deep/main.py", "secrets/pull_env_from_vault.py",
+        "src/secrets/manager.ts", "app/secrets/page.tsx", "secrets/.env.example", "secrets/.gitignore")]
     cases += [("notebook", edit("secrets/a.ipynb", "NotebookEdit", "notebook_path"), "deny"),
               ("write", edit(".env", "Write"), "deny"),
               ("patch update", patch("*** Begin Patch\n*** Update File: .env\n@@\n-A=1\n+A=2\n*** End Patch"), "deny"),
@@ -95,11 +113,16 @@ def selftest() -> int:
         "rm -f .env", "sed -i 's/a/b/' .env.local", "mv .env old", "Set-Content -Path .env -Value 'A=1'",
         "'A=1' | Out-File .env", "Copy-Item a -Destination .env", "git add -f .env",
         "cat > .env <<'EOF'\nA=1\nEOF", "cat <<'EOF' > .env\nA=1\nEOF", "cat <<EOF >.env\nEOF",
-        "bash -c 'echo A > .env'", "python x.py &> .env")]
+        "bash -c 'echo A > .env'", "python x.py &> .env", "timeout 9 rm .env", "git checkout -- .env", "git checkout .env", "git rm .env",
+        "git restore .env", "echo \"$(date)\" > .env", "sed -i -e s/a/b/ .env")]
+    cases.append(("PowerShell", bash('Set-Location "C:\\a b\\"; Remove-Item .env', "/work/app", "PowerShell"), "deny"))
     cases += [(c, bash(c, "/work/app"), None) for c in (
         "cat .env.example", "grep -c = .env", "cp .env.example .env.sample", "echo '.env' >> .gitignore",
         "python app.py 2>&1", "ls > out.txt", "git add src", "echo 'write > .env'", "git status 2>/dev/null",
-        "Set-Content -Path a.txt -Value .env", "cp .env /tmp/backup")]
+        "Set-Content -Path a.txt -Value .env", "cp .env /tmp/backup",
+        "git rm --cached .env", "git restore --staged .env", "git checkout -b feature/secrets",
+        "git checkout feature/secrets", "sed -i 's/config/.env/' README.md", "touch secrets/.gitkeep",
+        "rm -rf node_modules/secrets")]
     return check_cases("guard_secrets", cases, decide)
 
 

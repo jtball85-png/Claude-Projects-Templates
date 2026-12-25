@@ -73,15 +73,15 @@ Three small scripts in `scripts/hooks/` check what Claude and Codex are about to
 
 | Guardrail | Blocks | Still allowed |
 | --- | --- | --- |
-| `guard_secrets.py` | Changing `.env` files, or data in a `secrets` folder | `.env.example`, scripts and notes, reading |
+| `guard_secrets.py` | Changing `.env` files, or data in a `secrets` folder | `.env.example`, code and notes in a `secrets` folder, reading |
 | `guard_push.py` | `git push` with any force option | Normal pushes |
-| `guard_commit.py` | Commits that don't name their files when others are staged, `git commit -a`, commits of secret files, and commits while the project check fails | Commits of only the memory files, even while the check fails |
+| `guard_commit.py` | Commits that don't name their files when others are staged, `git commit -a`, commits of the whole folder, commits of secret files, and commits while the project check fails | Commits of only the memory files, even while the check fails |
 
 **The project check.** Put the command in `scripts/project-check.json`, as a list of words: `{"command": ["python", "verify.py"], "timeout_seconds": 300}`. The longest limit is 540 seconds. With an empty list, commits go through with a note that nothing was verified. The check runs on the files in the folder, including changes that aren't part of the commit.
 
 **Switching them on in Codex.** Codex skips a project's hooks, without saying so, until you trust the folder and approve the hooks. Open Codex in the project and run `/hooks`. Do it again whenever the hooks change.
 
-**Limits.** They catch accidents, not a deliberate workaround: they read the command text, so a script that edits `.env` itself isn't seen. They don't affect commands you type in your own terminal. If Python is missing, or a guardrail breaks, Claude Code shows "hook failed" and work continues.
+**Limits.** They catch accidents, not a deliberate workaround: they read the command text, so a script that edits `.env` itself isn't seen, and neither is a first commit made in the same command as `git init`. They don't affect commands you type in your own terminal. If Python is missing, or a guardrail breaks, Claude Code shows "hook failed" and work continues.
 
 **Checking them.** `python scripts/hooks/guard_push.py --selftest`, and the same for the other two.
 

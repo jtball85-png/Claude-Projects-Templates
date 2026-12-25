@@ -74,3 +74,5 @@ In a few lines: what was added, updated and removed, which customized files were
 git add -A -- .claude/skills .agents/skills .claude/agents scripts/hooks
 git commit -m "Sync tools from library" -- .claude/skills .agents/skills .claude/agents scripts/hooks
 ```
+
+If the guardrails were switched on, add `.claude/settings.json`, `.codex` and `scripts/project-check.json` to both lines.
