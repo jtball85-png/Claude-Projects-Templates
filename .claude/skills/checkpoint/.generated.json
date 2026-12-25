@@ -1,0 +1,7 @@
+{
+  "source": "library/skills/checkpoint",
+  "generator": "scripts/build_template.py",
+  "files": {
+    "SKILL.md": "439afcfb58986afac230cc934db26bf9de0bb93602a0f36828cbc5e41890a775"
+  }
+}

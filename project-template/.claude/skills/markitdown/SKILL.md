@@ -3,6 +3,8 @@ name: markitdown
 description: Convert files (Word, PowerPoint, Excel, images, audio, HTML, CSV/JSON/XML, ZIP, EPub, YouTube URLs) to Markdown for easier reading, summarizing, or editing. Use when asked to read or summarize a file type Claude Code's Read tool doesn't handle directly, or when a working Markdown copy of a document is needed.
 ---
 
+<!-- Generated from library/skills/markitdown by scripts/build_template.py. Edit the library copy, then rerun the script. -->
+
 # markitdown
 
 Thin wrapper around Microsoft's `markitdown` CLI, which converts documents to Markdown.

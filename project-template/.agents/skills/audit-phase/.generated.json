@@ -1,0 +1,7 @@
+{
+  "source": "library/skills/audit-phase",
+  "generator": "scripts/build_template.py",
+  "files": {
+    "SKILL.md": "1c76bfe196fe65626ce3666296f40242e210b745619196d7538222d91db834bf"
+  }
+}

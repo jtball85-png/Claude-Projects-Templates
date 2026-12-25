@@ -1,0 +1,7 @@
+{
+  "source": "library/skills/sync-tools",
+  "generator": "scripts/build_template.py",
+  "files": {
+    "SKILL.md": "e86132ff3fc3c4820d99597e8e6f441dfd614fa082b693b7a7a269798d305e63"
+  }
+}

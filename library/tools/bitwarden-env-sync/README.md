@@ -41,6 +41,19 @@ root (so `Sync Bitwarden Secrets.bat` and `secrets/` sit next to `.env`,
 not nested under `.claude/`). Confirm `.env` is in that project's
 `.gitignore` — this tooling doesn't add that for you.
 
+This is opt-in: it no longer ships in `project-template/` (removed Dec 2026). Projects copied from the template before then already have it.
+
+The vault item is named after the project folder (`<folder-name> .env`).
+If you rename the project folder, rename the vault item to match, or run
+`push_env_to_vault.py` again to create one under the new name.
+
+## Your Bitwarden account
+
+You already have one. The vault was set up in July 2026 for Josh Ball Art
+(vault item "JBA Brain .env"), and the Bitwarden CLI is installed on both
+computers. For a new project, skip to step 3 below on the computer that
+has the project's real keys.
+
 ## One-time setup
 
 1. **Create a free Bitwarden account** at bitwarden.com (this step is

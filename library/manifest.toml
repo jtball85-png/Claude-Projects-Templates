@@ -1,0 +1,24 @@
+# Which library components ship in project-template/, and where.
+# Edit components in library/, never the generated copies, then run:
+#   python scripts/build_template.py
+# "claude" -> .claude/skills/<name>/   "codex" -> .agents/skills/<name>/
+
+[skills]
+start-of-day = ["claude", "codex"]
+end-of-day = ["claude"]
+checkpoint = ["claude"]
+new-project = ["claude"]
+dev-team = ["claude"]
+sync-tools = ["claude"]
+audit-phase = ["claude", "codex"]
+markitdown = ["claude", "codex"]
+publish-to-github = ["claude", "codex"]
+
+[agents]
+# library/agents/<group>/*.md (README.md excluded) -> .claude/agents/
+groups = ["dev-team"]
+
+[root]
+# Also generated into this repo's own .claude/skills/, for working on the
+# templates repo itself.
+skills = ["start-of-day", "end-of-day", "checkpoint"]

@@ -3,6 +3,8 @@ name: publish-to-github
 description: Create a GitHub repo for the current local project and connect/push it — the automated equivalent of GitHub Desktop's "Publish repository" button. Use after /new-project sets up a brand-new project, or any time an existing local git repo has no GitHub remote yet.
 ---
 
+<!-- Generated from library/skills/publish-to-github by scripts/build_template.py. Edit the library copy, then rerun the script. -->
+
 # Publish to GitHub
 
 Turns a local-only git repo into one backed up on GitHub, in one step. Uses the `gh` CLI, not raw git — plain git has no concept of creating a repo on GitHub.com, that's a GitHub API action.

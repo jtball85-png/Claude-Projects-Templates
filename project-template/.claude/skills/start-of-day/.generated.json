@@ -1,0 +1,8 @@
+{
+  "source": "library/skills/start-of-day",
+  "generator": "scripts/build_template.py",
+  "files": {
+    "SKILL.md": "e88c573afb6ebc99dd074eb394e9135e53cdf063936f0d9ef0b1e0b5d7e2b795",
+    "agents/openai.yaml": "17a210beb90ef9c2cf451eb2a39e497acdaa18bb5cdc7ad3274f1d9fc9d1237f"
+  }
+}

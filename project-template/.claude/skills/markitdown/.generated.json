@@ -1,0 +1,7 @@
+{
+  "source": "library/skills/markitdown",
+  "generator": "scripts/build_template.py",
+  "files": {
+    "SKILL.md": "01ea0c36e182d5b2c04f8e59c604ee063770bfe430948fb9001c6c747741dbc1"
+  }
+}

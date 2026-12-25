@@ -1,0 +1,7 @@
+{
+  "source": "library/skills/end-of-day",
+  "generator": "scripts/build_template.py",
+  "files": {
+    "SKILL.md": "59d2bc2ec222573fd358de9a0ce8d95e88dc0e5183fbb0986c8ab5c4c907085e"
+  }
+}

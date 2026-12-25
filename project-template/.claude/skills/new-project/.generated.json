@@ -1,0 +1,7 @@
+{
+  "source": "library/skills/new-project",
+  "generator": "scripts/build_template.py",
+  "files": {
+    "SKILL.md": "2c364945965597d8014b024c1c8566039c8a5dc5b54babd7dc98eef7c9111fea"
+  }
+}

@@ -1,5 +1,5 @@
 # Project: Claude-Projects-Templates
-Last updated: 2026-09-08 by Claude Code
+Last updated: 2026-12-13 by Claude Code
 
 ## What this project is
 Personal Claude Code project scaffolding. `project-template/` is the day-one starting point for every new project (app or general — `/new-project` branches). `library/` is a growing collection of reusable agents, skills, and commands, pulled into a project on demand with `/sync-tools` once they've earned a spot, or graduated into `project-template/` once they should ship by default.
@@ -8,9 +8,9 @@ Personal Claude Code project scaffolding. `project-template/` is the day-one sta
 Actively maintained, under git, pushed to a private GitHub remote (`github.com/jtball85-png/Claude-Projects-Templates`). `project-template/` was originally two separate templates (`app-project-template` and `project-template`) and got consolidated into one, since the only real difference was the app-specific interview branch in `/new-project`. `library/` currently holds `dev-team` (4 subagents), `sync-tools`, `checkpoint`, and `markitdown` — all graduated into `project-template` — plus `remove-ai-marks`, kept library-only since it needs an external service most projects won't have running.
 
 ## Where we left off
-Last commit: aa1a663 — Assign dev-team agents to models, ported from Solo-DND
+Last commit: d0c60ee — Phase 3: pilot project chosen (Eye in the Sky); OpenAI API key open question
 In progress: none
-Branch: main
+Branch: overhaul
 
 ## What's next
 - [ ] Keep collecting new agents/skills/commands into library/ as they're found
@@ -54,7 +54,6 @@ Browser tasks, desktop automation, file management.
 Use project-context-updater.html on Cowork-heavy days.
 
 ## Change log
-- 2026-09-08 — Assign dev-team agents to models, ported from Solo-DND (aa1a663) — Source: Claude Code
-- 2026-09-08 — Add Claude Code custom commands and page-capture tool (68cc8ac) — Source: Claude Code
-- 2026-08-15 — Added publish-to-github skill (graduated), generalized bitwarden-env-sync into library/tools/, installed+authenticated gh CLI, finished the git/GitHub lesson, cleaned up 5 project folders (4 committed/pushed, Character Sheet 5E fully connected to GitHub) — Source: Claude Code
-- 2026-08-15 — project-context.md and project-memory.md created via /checkpoint — Source: Claude Code
+- 2026-12-13 — d0c60ee Phase 3: pilot project chosen (Eye in the Sky); OpenAI API key open question — Source: Claude Code
+- 2026-12-13 — c6bfcba Checkpoint 2026-12-13 — mid-session save — Source: Claude Code
+- 2026-12-13 — Overhaul Phases 0–2: Phase 0 findings, plan rewrite, commit-scope fix, Cowork docs removed, template slimmed, shared AGENTS.md, skills generated from library/ (a4722a1…07be3f9) — Source: Claude Code

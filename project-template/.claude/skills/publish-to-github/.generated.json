@@ -1,0 +1,8 @@
+{
+  "source": "library/skills/publish-to-github",
+  "generator": "scripts/build_template.py",
+  "files": {
+    "SKILL.md": "a47a332f7a929d21dc29cfcbb2482da8571aafa38f4b24e455a5252138a759fc",
+    "agents/openai.yaml": "17a210beb90ef9c2cf451eb2a39e497acdaa18bb5cdc7ad3274f1d9fc9d1237f"
+  }
+}
