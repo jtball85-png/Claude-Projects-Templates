@@ -218,6 +218,20 @@ Josh closed this gate on 24 Dec and approved Phase 4. The baseline comparison wa
 - Each block is demonstrated live in Claude and in Codex on Windows, with the result recorded.
 - One High-risk task is reviewed by both models.
 
+**Status, 24 Dec 2026:** built on `claude/phase-4-harden`, tested on Linux only. The boxes stay open until the Windows checks pass.
+
+- Built: three guardrails in `library/hooks/`, switched on by `.claude/settings.json` and `.codex/hooks.json`; the Codex review step in `/dev-team`; the reviewer agent; `docs/upgrade-and-restore.md`; `scripts/acceptance.py`.
+- Different from the plan: `/dev-team` runs `codex review` itself, because the plugin blocks Claude from starting `/codex:review`. Codex hooks are in `hooks.json`, not `config.toml`. The reviewer agent is read-only by instruction, because Codex ignores a sandbox setting in agent files.
+- Review: Codex unavailable, Claude-only review. One fix round used.
+- Open notes from the review:
+  - A folder named `secrets` that holds only code can't be added or committed by folder name. Naming the files works.
+  - `git add .\` then a commit isn't caught when Codex on Windows labels the shell "Bash".
+  - Whole-folder commits written with `$(git rev-parse --show-toplevel)`, `` `pwd` `` or `~+` aren't caught.
+  - Thousands of unclosed `${` in one command make the guards slow.
+  - In a folder that isn't a Git repo, the Codex guards don't run. `HOW-IT-WORKS.md` should say so.
+  - `cp .env.example .env.example.bak` is blocked.
+  - The `.env` clean-up steps should say to commit `.gitignore` separately, afterwards.
+
 ### Phase 5: Expand
 
 - [ ] Promote items from `library/lab/README.md` only when the pilot or later use shows the need. Each one needs a one-paragraph README covering what it replaces and when to remove it.
