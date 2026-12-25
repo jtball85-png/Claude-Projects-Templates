@@ -64,9 +64,14 @@ def selftest() -> int:
     cases.append(("PowerShell tool", bash('cd ".\\my app\\"; git push -f', tool="PowerShell"), "deny"))
     cases.append(("no command", {"tool_name": "Bash", "tool_input": {}}, None))
     cases += [("backticks", bash("git push origin `git branch --show-current` --force"), "deny"),
+              ("src\\;", bash("cd src\\; git push -f"), "deny"),
+              ("read both ways", bash('ls .\\ ; echo \\"; git push -f'), "deny"),
+              ("nested", bash("echo " + "$(" * 8 + "git push -f" + ")" * 8), "deny"),
+              ("PowerShell path in a message",
+               bash('git commit -m "Document the ..\\ form, say \\"hi; git push -f\\"" -- a.txt'), None),
               ("find with \\;", bash("find . -name x -exec echo {} \\; ; git push -f"), "deny")]
     begun = time.monotonic()
-    for odd in ("${" * 20000, "$(" * 20000, "$(" * 20000 + ")" * 20000, "`" * 20001, "{" * 20000, "C:\\" * 5000, '"' * 20001):
+    for odd in ("${" * 20000, "$(" * 20000, "$(" * 20000 + ")" * 20000, "`" * 20001, "{" * 20000, "C:\\" * 20000, '"C:\\a"' * 20000, "<<A\n" * 5000, '"' * 20001):
         decide(bash(odd))
     cases.append(("long odd commands stay fast", bash("git push -f" if time.monotonic() - begun < 20 else ""), "deny"))
     return check_cases("guard_push", cases, decide)

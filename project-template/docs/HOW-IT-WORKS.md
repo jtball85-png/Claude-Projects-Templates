@@ -81,7 +81,7 @@ Three small scripts in `scripts/hooks/` check what Claude and Codex are about to
 
 **Switching them on in Codex.** Codex skips a project's hooks, without saying so, until you trust the folder and approve the hooks. Open Codex in the project and run `/hooks`. Do it again whenever the hooks change.
 
-**Limits.** They catch accidents, not a deliberate workaround: they read the command text, so a script that edits `.env` itself isn't seen, and neither is a first commit made in the same command as `git init`. In a folder that isn't a Git repository, Codex runs them only when it was opened in the project's top folder. They don't affect commands you type in your own terminal. If Python is missing, or a guardrail breaks, Claude Code shows "hook failed" and work continues.
+**Limits.** They catch accidents, not a deliberate workaround: they read the command text, so a script that edits `.env` itself isn't seen, and neither is a first commit made in the same command as `git init`. They don't affect commands you type in your own terminal. If Python is missing, or a guardrail breaks, Claude Code shows "hook failed" and work continues.
 
 **Checking them.** `python scripts/hooks/guard_push.py --selftest`, and the same for the other two.
 

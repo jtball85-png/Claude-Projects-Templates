@@ -77,7 +77,7 @@ def decide(event: dict):
         paths += [(p, cwd, False) for p in PATCH_FILE.findall(text)]
         if event.get("tool_name") != "apply_patch":
             for words, here in simple_commands(command, cwd, is_powershell(event)):
-                adding = words[1:2] in (["add"], ["stage"]) and not {"-f", "--force"} & set(words)
+                adding = words[1:2] in (["add"], ["stage"]) and not any(re.match(r"^(--force|-[a-zA-Z]*f)", w) for w in words[2:])
                 paths += [(p, here, adding) for p in written_paths(words)]
     if not paths:
         return None
@@ -97,14 +97,17 @@ def decide(event: dict):
 def folder_cases(tmp: Path) -> list:
     """Real folders: src/secrets holds code, vault/secrets holds a key, kept/secrets an ignored key."""
     git(tmp, "init", "-q")
-    for name in ("src/secrets/manager.ts", "vault/secrets/key.json", "kept/secrets/a.ts", "kept/secrets/key.json"):
+    for name in ("src/secrets/manager.ts", "vault/secrets/key.json", "kept/secrets/a.ts", "kept/secrets/key.json",
+                 "vault/secrets/prod/key.json", "src/secrets/api/client.ts"):
         (tmp / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp / name).write_text("x", encoding="utf-8")
     (tmp / ".gitignore").write_text("kept/secrets/key.json\n", encoding="utf-8")
     ok = ("git add src/secrets", "git add src/secrets/", "rm -r src/secrets", "git add kept/secrets",
-          "cd src && git add secrets")
+          "cd src && git add secrets", "git add src/secrets/api", "rm -r src/secrets/api")
     no = ("git add vault/secrets", "rm -r vault/secrets", "git add -f kept/secrets", "rm -r kept/secrets",
-          "cd vault && git add secrets", "cd src && rm -r ../vault/secrets")
+          "cd vault && git add secrets", "cd src && rm -r ../vault/secrets",
+          "rm -r vault/secrets/prod", "git rm -r vault/secrets/prod", "git add vault/secrets/prod",
+          "Remove-Item -Recurse vault/secrets/prod", "git add -vf kept/secrets", "git add -Af kept/secrets")
     return [(c, bash(c, str(tmp)), None) for c in ok] + [(c, bash(c, str(tmp)), "deny") for c in no]
 
 
@@ -117,11 +120,13 @@ def selftest() -> int:
 
     cases = [(p, edit(p), "deny") for p in (
         ".env", "/work/app/.env", "C:\\work\\app\\.env", ".ENV", ".env.local", "config/.env.production",
-        "secrets/key.txt", "/work/app/secrets/key.txt", ".env.", ".env::$DATA")]
+        "secrets/key.txt", "/work/app/secrets/key.txt", ".env.", ".env::$DATA",
+        "secrets/template.json", "secrets/sample.key", "secrets/example.json", ".env.sample.production")]
     cases += [(p, edit(p), None) for p in (
         ".env.example", ".env.sample", "src/env.py", "environment.md", "docs/secrets.md", ".envrc",
         "/home/secrets/app/deep/main.py", "secrets/pull_env_from_vault.py",
-        "src/secrets/manager.ts", "app/secrets/page.tsx", "secrets/.env.example", "secrets/.gitignore")]
+        "src/secrets/manager.ts", "app/secrets/page.tsx", "secrets/.env.example", "secrets/.gitignore",
+        "secrets/key.json.example", ".env.example.bak")]
     cases += [("notebook", edit("secrets/a.ipynb", "NotebookEdit", "notebook_path"), "deny"),
               ("write", edit(".env", "Write"), "deny"),
               ("patch update", patch("*** Begin Patch\n*** Update File: .env\n@@\n-A=1\n+A=2\n*** End Patch"), "deny"),

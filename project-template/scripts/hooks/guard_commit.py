@@ -287,6 +287,7 @@ def selftest() -> int:
             check("PowerShell add only", "git add .\\ ; git commit -m x", "deny", "takes everything")
             check("PowerShell add only, no space", "git add .\\; git commit -m x", "deny", "takes everything")
             check("git rev-parse", "git commit -m x -- $(git rev-parse --show-toplevel)", "deny", "whole folder")
+            check("git rev-parse, spaced", "git commit -m x -- $( git rev-parse --show-toplevel )", "deny", "whole folder")
             check("backtick pwd", 'git commit -m x -- "`pwd`"', "deny", "whole folder")
             check("tilde plus", "git commit -m x -- ~+", "deny", "whole folder")
             check("command inside backticks", "echo `git commit -am x`", "deny", "-a")

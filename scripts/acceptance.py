@@ -189,7 +189,7 @@ def main() -> int:
         assert sum(answers(c, push, True) for c in codex) == 1 and not any(answers(c, safe, True) for c in codex)
         assert all(answers(c, env, True) for c in patch) and patch
         shutil.copytree(repo / "project-template", tmp / "no git")
-        sub = tmp / "no git"  # Codex, in a project that isn't a Git repository
+        sub = tmp / "no git" / "docs"  # Codex, in a project that isn't a Git repository
         assert all(answers(c, env, True) for c in patch)
 
     @check("A project works with every Codex file removed")

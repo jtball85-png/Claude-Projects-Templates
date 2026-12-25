@@ -7,19 +7,19 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -c \"import subprocess as s,runpy,os;r=s.run(['git','rev-parse','--show-toplevel'],capture_output=True,text=True).stdout.strip() or '.';runpy.run_path(os.path.join(r,'scripts','hooks','guard_secrets.py'),run_name='__main__')\"",
+            "command": "python -c \"import runpy,pathlib as p;c=p.Path.cwd();runpy.run_path(str(next(f for f in [d/'scripts/hooks/guard_secrets.py' for d in [c,*c.parents]] if f.is_file())),run_name='__main__')\"",
             "timeout": 30,
             "statusMessage": "Checking for secrets"
           },
           {
             "type": "command",
-            "command": "python -c \"import subprocess as s,runpy,os;r=s.run(['git','rev-parse','--show-toplevel'],capture_output=True,text=True).stdout.strip() or '.';runpy.run_path(os.path.join(r,'scripts','hooks','guard_push.py'),run_name='__main__')\"",
+            "command": "python -c \"import runpy,pathlib as p;c=p.Path.cwd();runpy.run_path(str(next(f for f in [d/'scripts/hooks/guard_push.py' for d in [c,*c.parents]] if f.is_file())),run_name='__main__')\"",
             "timeout": 30,
             "statusMessage": "Checking for a force-push"
           },
           {
             "type": "command",
-            "command": "python -c \"import subprocess as s,runpy,os;r=s.run(['git','rev-parse','--show-toplevel'],capture_output=True,text=True).stdout.strip() or '.';runpy.run_path(os.path.join(r,'scripts','hooks','guard_commit.py'),run_name='__main__')\"",
+            "command": "python -c \"import runpy,pathlib as p;c=p.Path.cwd();runpy.run_path(str(next(f for f in [d/'scripts/hooks/guard_commit.py' for d in [c,*c.parents]] if f.is_file())),run_name='__main__')\"",
             "timeout": 600,
             "statusMessage": "Checking the commit"
           }
@@ -30,7 +30,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -c \"import subprocess as s,runpy,os;r=s.run(['git','rev-parse','--show-toplevel'],capture_output=True,text=True).stdout.strip() or '.';runpy.run_path(os.path.join(r,'scripts','hooks','guard_secrets.py'),run_name='__main__')\"",
+            "command": "python -c \"import runpy,pathlib as p;c=p.Path.cwd();runpy.run_path(str(next(f for f in [d/'scripts/hooks/guard_secrets.py' for d in [c,*c.parents]] if f.is_file())),run_name='__main__')\"",
             "timeout": 30,
             "statusMessage": "Checking for secrets"
           }
