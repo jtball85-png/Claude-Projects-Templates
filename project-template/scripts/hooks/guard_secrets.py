@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hook_common import bash, check_cases, event_folder, git, git_call, holds_secret, is_powershell, is_secret_at, program, resolve, run_guard, simple_commands, tool_input  # noqa: E402
+from hook_common import bash, check_cases, event_folder, git, git_call, holds_secret, is_powershell, is_secret, is_secret_from, program, resolve, run_guard, simple_commands, tool_input  # noqa: E402
 
 # Every argument of these is written or removed.
 WRITES_ALL = {"tee", "rm", "del", "erase", "touch", "truncate", "shred", "mv", "move", "ren", "rename",
@@ -84,11 +84,17 @@ def decide(event: dict):
     if not paths:
         return None
     tops: dict[Path, Path | None] = {}
+
+    def repo(folder: Path) -> Path | None:
+        if folder not in tops:
+            text = git(folder, "rev-parse", "--show-toplevel")
+            tops[folder] = Path(text.strip()) if text else None
+        return tops[folder]
+
+    roots = [cwd] + ([repo(cwd)] if repo(cwd) else [])
     for p, here, adding in paths:
-        if here not in tops:
-            text = git(here, "rev-parse", "--show-toplevel") or git(cwd, "rev-parse", "--show-toplevel")
-            tops[here] = Path(text.strip()) if text else None
-        if not is_secret_at(p, here, tops[here]):
+        # Judge the path as it is written, then where it leads from the folder the command runs in.
+        if not all(is_secret(p, r) for r in roots) and not is_secret_from(p, here, repo(here), cwd):
             continue
         full = resolve(p, here)
         if not full.is_dir() or holds_secret(full, adding):  # a folder is judged by the files in it
@@ -96,6 +102,29 @@ def decide(event: dict):
                             "Tell Josh which variable names are needed; he edits the file himself. "
                             "Put names without values in .env.example.")
     return None
+
+
+def outside_cases(tmp: Path) -> list:
+    """Keys outside the repo, and repos whose own or parent folder is named secrets."""
+    app, vault, named, parent = tmp / "app", tmp / "vault", tmp / "secrets", tmp / "x" / "secrets" / "tool"
+    for d in (app, named, parent):
+        d.mkdir(parents=True)
+        git(d, "init", "-q")
+        (d / "config.json").write_text("{}", encoding="utf-8")
+    (vault / "secrets" / "prod").mkdir(parents=True)
+    (vault / "secrets" / "prod" / "key.json").write_text("x", encoding="utf-8")
+    key = "vault/secrets/prod/key.json"
+    cases = [(f"{c} (outside the repo)", bash(c, str(app)), "deny") for c in (
+        f"rm ../{key}", "rm ~/secrets/prod/key.json", "rm $HOME/secrets/aws/cfg/key.json",
+        "cd ../vault/secrets/prod && rm key.json", "cd ../vault && rm secrets/prod/key.json",
+        "cd ../vault/secrets && rm $PWD/prod/key.json")]
+    cases += [("full path, not in a repo", bash(f"rm '{tmp}/{key}'", str(tmp)), "deny"),
+              ("Write, full path, not in a repo",
+               {"tool_name": "Write", "tool_input": {"file_path": str(tmp / key)}, "cwd": str(tmp)}, "deny")]
+    ordinary = ("git add .", "git restore .", "rm -r .", "git add config.json", "echo x > out.json", "git -C . add .")
+    cases += [(f"{c} (in {d.relative_to(tmp).as_posix()})", bash(c, str(d)), None) for d in (named, parent) for c in ordinary]
+    cases += [(f"cd into {d.name}, then add", bash(f"cd '{d.as_posix()}' && git add .", str(tmp)), None) for d in (named, parent)]
+    return cases
 
 
 def folder_cases(tmp: Path) -> list:
@@ -162,7 +191,10 @@ def selftest() -> int:
         "rm -rf node_modules/secrets")]
     cases += [(c, bash(c, "/work/app"), None) for c in ("cp .env.example .env.example.bak", "rm .env.local.sample")]
     with tempfile.TemporaryDirectory() as tmp:
-        cases += folder_cases(Path(tmp).resolve())
+        for name, more in (("in", folder_cases), ("out", outside_cases)):
+            folder = Path(tmp).resolve() / name
+            folder.mkdir()
+            cases += more(folder)
         return check_cases("guard_secrets", cases, decide)
 
 

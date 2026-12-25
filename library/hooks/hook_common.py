@@ -306,11 +306,9 @@ def git_call(words: list[str], here: Path):
     i = 1
     while i < len(words) and words[i].startswith("-"):
         if words[i] in GIT_OPTIONS_WITH_VALUE:
-            if words[i] in ("-C", "--work-tree") and i + 1 < len(words):
+            if words[i] == "-C" and i + 1 < len(words):
                 here = resolve(words[i + 1], here)
             i += 1
-        elif words[i].startswith("--work-tree="):
-            here = resolve(words[i].split("=", 1)[1], here)
         i += 1
     return (words[i], words[i + 1:], here) if i < len(words) else None
 
@@ -354,16 +352,30 @@ def is_secret(path: str, root: Path | None = None) -> bool:
     return any(p in ("secrets", ".secrets") for p in folders)
 
 
-def is_secret_at(path: str, here: Path, top: Path | None) -> bool:
-    """is_secret for a path as written in a command that runs in folder `here`."""
+def within(full: Path, top: Path) -> str | None:
+    """`full` as a path inside `top` ("." for top itself), or None if it is somewhere else."""
+    if full.is_relative_to(top):
+        return full.relative_to(top).as_posix()
+    # the same folder can have two names, through a link
+    real, real_top = Path(os.path.realpath(full.parent)) / full.name, Path(os.path.realpath(top))
+    return real.relative_to(real_top).as_posix() if real.is_relative_to(real_top) else None
+
+
+def is_secret_from(path: str, here: Path, top: Path | None, start: Path) -> bool:
+    """is_secret for where a path leads, when the command has moved to `here` from `start`.
+
+    `top` is the repo that holds `here`. Folder names above a repo don't count.
+    """
     full = Path(os.path.normpath(resolve(path, here)))
-    if top is None:
-        return is_secret(path) or is_secret(str(full))
-    if not full.is_relative_to(top):  # the same folder can have two names, through a link
-        real = Path(os.path.realpath(full.parent)) / full.name
-        full = real if real.is_relative_to(os.path.realpath(top)) else full
-        top = Path(os.path.realpath(top)) if real is full else top
-    return is_secret(str(full), top)
+    inside = within(full, Path(os.path.normpath(top))) if top else None
+    if inside is not None:
+        return is_secret(inside)
+    if here == start or resolve(path, Path("a")) == resolve(path, Path("b")):
+        return False  # the command didn't move, or the path is a full one: its own text says enough
+    try:
+        return is_secret(os.path.relpath(full, start))
+    except ValueError:  # another drive on Windows
+        return is_secret(str(full))
 
 
 def holds_secret(folder: Path, only_addable: bool = False) -> bool:

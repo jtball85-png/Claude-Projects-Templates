@@ -21,7 +21,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hook_common import bash, event_folder, git, git_commands, holds_secret, is_powershell, is_secret, is_secret_at, resolve, run_guard, tool_input  # noqa: E402
+from hook_common import bash, event_folder, git, git_commands, holds_secret, is_powershell, is_secret, is_secret_from, resolve, run_guard, tool_input  # noqa: E402
 
 CONFIG = Path("scripts") / "project-check.json"
 MAX_TIMEOUT = 540  # below the 600 s hook timeout, so this guard answers first
@@ -100,7 +100,7 @@ def real(path) -> str:
 
 def secret_in_commit(commit: dict, added: list[str], folder: Path, top: Path) -> str | None:
     """A secret file this commit would save, looking inside named folders too."""
-    named = [p for p in commit["paths"] if is_secret_at(p, folder, top)
+    named = [p for p in commit["paths"] if is_secret_from(p, folder, top, folder)
              and (not resolve(p, folder).is_dir() or holds_secret(resolve(p, folder), only_addable=True))]
     if named:
         return named[0]
@@ -308,6 +308,8 @@ def selftest() -> int:
             check("amend with other files staged", "git commit --amend --no-edit", "deny")
             check("from another folder", f'cd "{tmp}" && git -C "{repo}" commit -m x', "deny", "b.txt")
             check("nested shell", "bash -c 'git commit -m x'", "deny")
+            check("another work tree", f'git --work-tree="{tmp}" commit -am x', "deny", "-a")
+            check("another work tree, two words", f'git --git-dir .git --work-tree "{tmp}" commit -am x', "deny", "-a")
             check("only a mention", "echo git commit -a", None)
             check("secret file", "git commit -m x -- .env", "deny", "secrets")
             (repo / "src" / "secrets").mkdir(parents=True)

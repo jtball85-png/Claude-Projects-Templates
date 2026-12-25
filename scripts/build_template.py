@@ -192,6 +192,8 @@ def write_unit(unit: Unit, status: dict[str, str], force: bool, prune: bool = Fa
         p = unit.dest / rel
         if st == "remove" or (prune and st in ("orphan-customized", "extra")):
             p.unlink()
+        elif st == "orphan-customized":  # stay listed, so --check keeps reporting it
+            new_lock[rel] = lock[rel]
     unit.dest.mkdir(parents=True, exist_ok=True)
     lock_path(unit).write_text(
         json.dumps({"source": unit.source, "generator": "scripts/build_template.py",
@@ -285,6 +287,13 @@ def main() -> int:
             drift += sum(1 for u in units if lock_drift(u))
         print("No drift." if drift == 0 else "\nDrift found: edit library/, then run python scripts/build_template.py")
         return 1 if drift else 0
+
+    for root, units in all_units:  # before writing anything
+        for u in units:
+            expected = root.resolve() / u.dest.relative_to(root)
+            if u.dest.resolve() != expected:
+                sys.exit(f"{expected} is a link, or is inside one, and leads to {u.dest.resolve()}. "
+                         "Nothing was written. Replace the link with a real folder, then run this again.")
 
     for root, units in all_units:
         for u in units:
