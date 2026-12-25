@@ -1,4 +1,4 @@
-"""Generate skill and agent copies from library/ (the single source of truth).
+"""Generate skill, agent and hook copies from library/ (the single source of truth).
 
 Usage:
   python scripts/build_template.py            regenerate project-template/ and this repo's .claude/skills/
@@ -85,6 +85,15 @@ def agents_unit(group: str, dest_root: Path) -> Unit:
     return unit
 
 
+def hooks_unit(dest_root: Path) -> Unit:
+    src = LIBRARY / "hooks"
+    unit = Unit("shared:hooks", "library/hooks", dest_root / "scripts" / "hooks")
+    for f in sorted(src.glob("*.py"), key=lambda p: p.name):
+        note = f"# Generated from library/hooks/{f.name} by scripts/build_template.py. Edit the library copy.\n"
+        unit.files[f.name] = note.encode("utf-8") + norm(f.read_bytes())
+    return unit
+
+
 def lock_path(unit: Unit) -> Path:
     # Agents share .claude/agents/ with any project-specific agents, so their
     # lock is named per group.
@@ -113,6 +122,8 @@ def plan_units(manifest: dict, dest_root: Path, root_mode: bool) -> list[Unit]:
             units.append(skill_unit(name, dest_root, t))
     for group in manifest.get("agents", {}).get("groups", []):
         units.append(agents_unit(group, dest_root))
+    if manifest.get("hooks", {}).get("ship"):
+        units.append(hooks_unit(dest_root))
     return units
 
 
@@ -142,7 +153,7 @@ def classify(unit: Unit) -> dict[str, str]:
     if not unit.name.startswith("agents:") and unit.dest.is_dir():
         for p in unit.dest.rglob("*"):
             rel = p.relative_to(unit.dest).as_posix()
-            if p.is_file() and rel != LOCK and rel not in status:
+            if p.is_file() and rel != LOCK and rel not in status and "__pycache__" not in rel:
                 status[rel] = "extra"
     return status
 

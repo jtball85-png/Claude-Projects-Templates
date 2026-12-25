@@ -39,6 +39,8 @@ State the level and why in one line ("Pair: new behavior in two files"). Josh ca
 - Never commit unverified work. Commit only the files the task changed: `git commit -m "..." -- <files>`. Never sweep in other staged changes.
 - Build the full scope asked for. Anything not built is disclosed by name, with who or what step owns it. Never drop it silently.
 
+- Guardrail hooks in `scripts/hooks/` block edits to `.env` and secrets, force-pushes, and commits that don't name their files or that fail the check in `scripts/project-check.json`. When one blocks you, fix the cause. Never work around it or switch it off; if it's wrong, tell Josh.
+
 ## Testing conventions
 
 - Test behavior through the real code path and persisted state, not a helper's return value. Include negative cases.
@@ -60,7 +62,7 @@ State the level and why in one line ("Pair: new behavior in two files"). Josh ca
 
 ## Codex review
 
-- Codex reviews High-risk work, and changes about to merge to `main`. Not every turn: its allowance is small.
+- Codex reviews High-risk work after the tester and before the `manager`, and changes about to merge to `main`. Not every turn: its allowance is small.
 - Leave the Codex plugin's automatic review gate off. It can loop and use up the allowance.
 - If Codex is unavailable or out of allowance, Claude's `manager` reviews instead, and the report says "Codex unavailable: Claude-only review". Work isn't blocked.
 

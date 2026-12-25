@@ -24,7 +24,7 @@ Full guide: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 | `/start-of-day` | Every session start |
 | `/end-of-day` | Every session end |
 | `/checkpoint` | Mid-session, before `/clear` |
-| `/dev-team` | Optional: Pair and High-risk work through the architect, coder, tester and manager subagents |
+| `/dev-team` | Optional: Pair and High-risk work through the architect, coder, tester and manager subagents, with a Codex review at High risk |
 | `/sync-tools` | Optional: pull the latest tools from `library/` in the templates repo |
 
 ## What lives where
@@ -34,7 +34,12 @@ your-project/
   .claude/
     agents/        architect, coder, tester, manager (generated; used by /dev-team)
     skills/        the six skills above + markitdown, audit-phase, publish-to-github (generated)
+    settings.json  switches the guardrails on for Claude
   .agents/skills/  the skills Codex can use (generated)
+  .codex/          switches the guardrails on for Codex, and a reviewer agent
+  scripts/
+    hooks/              the guardrail scripts (generated)
+    project-check.json  the command that must pass before a commit
   Tools/           capture_pages (screenshot helper)
   docs/
     HOW-IT-WORKS.md        the full guide
@@ -51,6 +56,10 @@ your-project/
 ## API keys
 
 `.env` is gitignored, so keys never reach GitHub. To sync keys between computers with Bitwarden, copy `library/tools/bitwarden-env-sync/` from the templates repo into the project. It's opt-in.
+
+## Guardrails
+
+Hooks stop Claude and Codex from editing `.env`, force-pushing, or committing unrelated or failing work. **In Codex they do nothing until you approve them:** open Codex in the project, trust the folder, and approve the hooks with `/hooks`. Details: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md#guardrails).
 
 ## The one rule
 

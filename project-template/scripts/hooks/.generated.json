@@ -1,0 +1,10 @@
+{
+  "source": "library/hooks",
+  "generator": "scripts/build_template.py",
+  "files": {
+    "guard_commit.py": "fa69eb8a6ca457bc2a5ad59ab2e6636c0bc0f5c412a9324cec8457d8d1fac5a1",
+    "guard_push.py": "f7375d06e5066bca2389c2be75ded074b3aa54aa0eda159880581440a0f2dc21",
+    "guard_secrets.py": "95bef6aeb2546f07b00d6bf6805075ae054bc034a43a88bb7d45c50178335221",
+    "hook_common.py": "c206b59280da086348d035dd47d8cdc5f1090fb717b009582844a3eca4ed9789"
+  }
+}
