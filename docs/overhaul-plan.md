@@ -222,7 +222,7 @@ Josh closed this gate on 24 Dec and approved Phase 4. The baseline comparison wa
 
 - Built: three guardrails in `library/hooks/`, switched on by `.claude/settings.json` and `.codex/hooks.json`; the Codex review step in `/dev-team`; the reviewer agent; `docs/upgrade-and-restore.md`; `scripts/acceptance.py`.
 - Different from the plan: `/dev-team` runs `codex review` itself, because the plugin blocks Claude from starting `/codex:review`. Codex hooks are in `hooks.json`, not `config.toml`. The reviewer agent is read-only by instruction, because Codex ignores a sandbox setting in agent files.
-- Review: three Claude fix rounds, then a Codex review that found three more serious gaps. A fourth round closed them but caused new ones, and a fifth fixed those, checked by comparing old and new decisions on 3,451 sample commands. Josh approved each extra round.
+- Review: three Claude fix rounds, then a Codex review that found three more serious gaps. A fourth round closed them but caused new ones, and a fifth fixed those, checked by comparing old and new decisions on 3,451 sample commands. A second Codex review found three more gaps; a last round fixed two of them. Josh agreed that later finds are listed below instead, unless they are worse than having no guardrails. Josh approved each extra round.
 - Known limits, not fixed:
   - `git clean -x` deletes ignored files, including `.env`, and isn't blocked.
   - Two heredocs on one line, an indented `"@` inside a PowerShell here-string, and some quoted Windows paths in a commit message can block a harmless command.
@@ -234,6 +234,10 @@ Josh closed this gate on 24 Dec and approved Phase 4. The baseline comparison wa
   - Links into a `secrets` folder under another name, wildcards in the folder's name (`sec*/`), and a separate repo inside it aren't recognized.
   - If one command changes a file and also commits it, the project check runs before the change. Commit in a separate command.
   - A folder can still lose a `.env` through `find -delete` or a script. Folders that tools rebuild, such as `dist` and `node_modules`, can be deleted even if they hold one.
+  - `rm -r` on a path longer than the system allows, or in a folder this user can't open, makes the secrets guard fail with a warning, and then nothing in that command is checked.
+  - In PowerShell, `Remove-Item a,b -Recurse`, `config\* -Recurse` and `-Path:config -Recurse` aren't recognized, and `-Force` alone is treated like `-Recurse`.
+  - Deleting `bin`, `.svelte-kit` or `.vercel` is blocked if a `.env` is inside. `git add -f` with `-n` or `-u` is judged like a plain `git add -f`.
+  - Deleting many very large folders in one command can time out, and then it isn't checked.
   - `.env.example.local` counts as a secret file.
 
 ### Phase 5: Expand
