@@ -18,6 +18,12 @@ publish-to-github = ["claude", "codex"]
 # library/agents/<group>/*.md (README.md excluded) -> .claude/agents/
 groups = ["dev-team"]
 
+[hooks]
+# library/hooks/*.py -> scripts/hooks/ (guardrails shared by Claude and Codex).
+# .claude/settings.json and .codex/hooks.json switch them on; those are the
+# project's own files and are never generated.
+ship = true
+
 [root]
 # Also generated into this repo's own .claude/skills/, for working on the
 # templates repo itself.

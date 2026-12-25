@@ -114,7 +114,21 @@ class BuildTemplate(unittest.TestCase):
         self.assertEqual(self.contents(self.repo / ".agents"), before)
         self.assertEqual(self.build("--check").returncode, 0)
 
-    def test_linked_skills_folder_loses_nothing(self):
+    def test_edited_copy_of_a_removed_agent_stays_reported(self):
+        (self.repo / "library/agents/dev-team/manager.md").unlink()
+        copy = self.repo / "project-template/.claude/agents/manager.md"
+        copy.write_text("edited", encoding="utf-8")
+        for _ in range(2):
+            self.assertIn("manager.md", self.build().stdout)
+            r = self.build("--check")
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("manager.md", r.stdout)
+        self.assertEqual(copy.read_text(encoding="utf-8"), "edited")
+        copy.unlink()
+        self.build()
+        self.assertEqual(self.build("--check").returncode, 0)
+
+    def test_linked_skills_folder_stops_the_build(self):
         outside = self.tmp / "other"
         shutil.copytree(self.project / ".claude/skills", outside)
         skills = self.repo / ".claude/skills"
@@ -123,9 +137,12 @@ class BuildTemplate(unittest.TestCase):
             skills.symlink_to(outside, target_is_directory=True)
         except OSError:
             self.skipTest("this computer can't make links")
-        before = set(self.contents(outside))
-        self.assertEqual(self.build().returncode, 0)
-        self.assertEqual(set(self.contents(outside)), before)
+        (outside / "checkpoint/SKILL.md").write_text("edited", encoding="utf-8")
+        before = self.contents(self.tmp)
+        r = self.build()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("is a link", r.stderr)
+        self.assertEqual(self.contents(self.tmp), before)
 
     def test_unreadable_lock_stops_with_a_reason(self):
         lock = self.project / ".claude/skills/checkpoint/.generated.json"

@@ -26,5 +26,6 @@ Templates stay lean. This folder is where things accumulate.
 | [publish-to-github](skills/publish-to-github/) | skills | Graduated — included in the template, used by /new-project |
 | [audit-phase](skills/audit-phase/) | skills | Graduated — included in the template |
 | [start-of-day](skills/start-of-day/), [end-of-day](skills/end-of-day/), [checkpoint](skills/checkpoint/), [new-project](skills/new-project/), [dev-team](skills/dev-team/), [sync-tools](skills/sync-tools/) | skills | Graduated — the session rituals and pipeline, generated into the template (Dec 2026) |
+| [hooks](hooks/) | hooks | Graduated — the three guardrails, generated into the template's `scripts/hooks/` (Dec 2026) |
 | [bitwarden-env-sync](tools/bitwarden-env-sync/) | tools | Library-only (opt-in) — removed from the template in Dec 2026; copy into a project per its own README when it needs API keys synced |
 | [claude-account-switcher](tools/claude-account-switcher/) | tools | Library-only — Windows-only, per-computer setup (not per-project); run `setup.ps1` on each machine per its own README |

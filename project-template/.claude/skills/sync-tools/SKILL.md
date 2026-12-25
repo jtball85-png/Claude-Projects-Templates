@@ -1,6 +1,6 @@
 ---
 name: sync-tools
-description: Pull the latest skills and dev-team agents from library/ in the Claude-Projects-Templates repo into this project, for both Claude (.claude/skills) and Codex (.agents/skills). Never overwrites anything customized here without asking first.
+description: Pull the latest skills and dev-team agents from library/ in the Claude-Projects-Templates repo and guardrail hooks into this project, for both Claude (.claude/skills) and Codex (.agents/skills). Never overwrites anything customized here without asking first.
 disable-model-invocation: true
 ---
 
@@ -15,7 +15,7 @@ This is for projects made from the template after Dec 2026, which have `.claude/
 ## 1. Check, then fetch the library
 
 ```bash
-git status --porcelain -- .claude/skills .agents/skills .claude/agents
+git status --porcelain -- .claude/skills .agents/skills .claude/agents scripts/hooks
 ls -d .sync-tools-tmp
 ```
 
@@ -37,7 +37,7 @@ If the clone fails (auth, network, repo not found), stop and show Josh the exact
 python .sync-tools-tmp/scripts/build_template.py --dest .
 ```
 
-It changes nothing. It lists each skill or agent group that differs, with one status per file:
+It changes nothing. It lists each skill, agent group or hook folder that differs, with one status per file:
 
 | Status | Meaning |
 | --- | --- |
@@ -71,15 +71,21 @@ Pass `--force` only with the units Josh chose to overwrite (for example `claude:
 
 `stale` folders are never deleted automatically. If Josh wants one gone, delete that folder.
 
+If `scripts/hooks/` is new here, the guardrails are installed but switched off. Offer to switch them on, following "Projects already on the new layout" in `.sync-tools-tmp/docs/upgrade-and-restore.md`. Never overwrite this project's `.claude/settings.json`: add the hooks to it.
+
+If files in `scripts/hooks/` or `.codex/hooks.json` changed, tell Josh to open Codex here and approve the hooks again with `/hooks`. Codex skips hooks it hasn't approved, without a warning.
+
 ## 5. Clean up
 
 Delete the `.sync-tools-tmp` that this run cloned, whether later steps succeeded, failed or were skipped. If step 1 stopped because the folder was already there, leave it alone.
 
 ## 6. Report
 
-In a few lines: what was added, updated and removed, which customized files were kept, and that nothing outside `.claude/skills/`, `.agents/skills/` and `.claude/agents/` was touched. Commit only those paths:
+In a few lines: what was added, updated and removed, which customized files were kept, and that nothing outside `.claude/skills/`, `.agents/skills/`, `.claude/agents/` and `scripts/hooks/` was touched (apart from the switch-on files, if Josh said yes). Commit only those paths:
 
 ```bash
-git add -A -- .claude/skills .agents/skills .claude/agents
-git commit -m "Sync tools from library" -- .claude/skills .agents/skills .claude/agents
+git add -A -- .claude/skills .agents/skills .claude/agents scripts/hooks
+git commit -m "Sync tools from library" -- .claude/skills .agents/skills .claude/agents scripts/hooks
 ```
+
+If the guardrails were switched on, add `.claude/settings.json`, `.codex` and `scripts/project-check.json` to both lines.

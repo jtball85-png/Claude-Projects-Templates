@@ -1,4 +1,4 @@
-"""Generate skill and agent copies from library/ (the single source of truth).
+"""Generate skill, agent and hook copies from library/ (the single source of truth).
 
 Usage:
   python scripts/build_template.py            regenerate project-template/ and this repo's .claude/skills/
@@ -87,6 +87,17 @@ def agents_unit(group: str, dest_root: Path) -> Unit:
     return unit
 
 
+def hooks_unit(dest_root: Path) -> Unit:
+    src = LIBRARY / "hooks"
+    unit = Unit("shared:hooks", "library/hooks", dest_root / "scripts" / "hooks")
+    for f in sorted(src.glob("*.py"), key=lambda p: p.name):
+        note = f"# Generated from library/hooks/{f.name} by scripts/build_template.py. Edit the library copy.\n"
+        unit.files[f.name] = note.encode("utf-8") + norm(f.read_bytes())
+    if not unit.files:
+        sys.exit(f"manifest ships hooks but {src} has none")
+    return unit
+
+
 def lock_path(unit: Unit) -> Path:
     # Agents share .claude/agents/ with any project-specific agents, so their
     # lock is named per group.
@@ -126,6 +137,8 @@ def plan_units(manifest: dict, dest_root: Path, root_mode: bool) -> list[Unit]:
             units.append(skill_unit(name, dest_root, t))
     for group in manifest.get("agents", {}).get("groups", []):
         units.append(agents_unit(group, dest_root))
+    if manifest.get("hooks", {}).get("ship"):
+        units.append(hooks_unit(dest_root))
     return units
 
 
@@ -155,7 +168,7 @@ def classify(unit: Unit) -> dict[str, str]:
     if not unit.name.startswith("agents:") and unit.dest.is_dir():
         for p in unit.dest.rglob("*"):
             rel = p.relative_to(unit.dest).as_posix()
-            if p.is_file() and rel != LOCK and rel not in status:
+            if p.is_file() and rel != LOCK and rel not in status and "__pycache__" not in rel:
                 status[rel] = "extra"
     return status
 
@@ -179,6 +192,8 @@ def write_unit(unit: Unit, status: dict[str, str], force: bool, prune: bool = Fa
         p = unit.dest / rel
         if st == "remove" or (prune and st in ("orphan-customized", "extra")):
             p.unlink()
+        elif st == "orphan-customized":  # stay listed, so --check keeps reporting it
+            new_lock[rel] = lock[rel]
     unit.dest.mkdir(parents=True, exist_ok=True)
     lock_path(unit).write_text(
         json.dumps({"source": unit.source, "generator": "scripts/build_template.py",
@@ -272,6 +287,13 @@ def main() -> int:
             drift += sum(1 for u in units if lock_drift(u))
         print("No drift." if drift == 0 else "\nDrift found: edit library/, then run python scripts/build_template.py")
         return 1 if drift else 0
+
+    for root, units in all_units:  # before writing anything
+        for u in units:
+            expected = root.resolve() / u.dest.relative_to(root)
+            if u.dest.resolve() != expected:
+                sys.exit(f"{expected} is a link, or is inside one, and leads to {u.dest.resolve()}. "
+                         "Nothing was written. Replace the link with a real folder, then run this again.")
 
     for root, units in all_units:
         for u in units:

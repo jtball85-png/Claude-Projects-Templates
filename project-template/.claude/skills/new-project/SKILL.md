@@ -118,6 +118,12 @@ Don't share the actual values — just tell me what variables will exist."
 **Key files**
 "What are the most important files in this project? Just the ones that matter most."
 
+### Both — the project check
+
+"Is there a command that checks this project, such as its tests? If so, commits will be blocked while it fails. If there isn't one yet, that's fine."
+
+Write the answer to `scripts/project-check.json` as a list of words, for example `{"command": ["python", "verify.py"], "timeout_seconds": 300}`. Leave the list empty when there is no check. Add the command later, when the project gets one.
+
 ### Both — ask last
 
 **Known issues or risks**
@@ -312,8 +318,8 @@ git rev-parse --is-inside-work-tree || git init
 Then commit:
 
 ```bash
-git add project-context.md project-memory.md project-context-archive.md project-memory-archive.md codex-handoff.md AGENTS.md CLAUDE.md
-git commit -m "New [app ]project initialized — [Project Name]" -- project-context.md project-memory.md project-context-archive.md project-memory-archive.md codex-handoff.md AGENTS.md CLAUDE.md
+git add project-context.md project-memory.md project-context-archive.md project-memory-archive.md codex-handoff.md AGENTS.md CLAUDE.md .gitignore .claude .agents .codex scripts
+git commit -m "New [app ]project initialized — [Project Name]" -- project-context.md project-memory.md project-context-archive.md project-memory-archive.md codex-handoff.md AGENTS.md CLAUDE.md .gitignore .claude .agents .codex scripts
 ```
 
 The `--` and file list make the commit include only these files, even if other changes are already staged.
