@@ -182,13 +182,15 @@ See [phase-0-findings.md](phase-0-findings.md):
 - `build_template.py` run twice leaves a clean `git status`, and `--check` passes.
 - A legacy project's `/sync-tools` still lists components.
 
-### Phase 3: Pilot (two weeks)
+### Phase 3: Pilot (closed 24 Dec 2026)
 
-- [ ] Create a fresh sample project from the template with `/new-project`. Project: "Eye in the Sky" dashboard, `Documents\Claude Projects\eye-in-the-sky` (folder copied 13 Dec; plan in its `docs/plan.md`).
-- [ ] Run at least one Direct, one Pair and one High-risk task, plus one non-code task (a document or research brief).
-- [ ] Log each task in the baseline table in `phase-0-findings.md`.
-- [ ] Run Codex review by hand (`codex.cmd review`) on the High-risk task, and record what only Codex caught.
-- [ ] Note friction in `project-memory.md` and turn repeated friction into fixes.
+Josh closed this gate on 24 Dec and approved Phase 4. The baseline comparison was waived, because the "before" rows were never filled in. So the pilot does not show that the new process is faster or cheaper.
+
+- [x] Create a fresh sample project from the template with `/new-project`. Project: "Eye in the Sky" dashboard, `Documents\Claude Projects\eye-in-the-sky` (folder copied 13 Dec; plan in its `docs/plan.md`).
+- [x] Run at least one Direct, one Pair and one High-risk task, plus one non-code task (a document or research brief).
+- [x] Log each task in the baseline table in `phase-0-findings.md` (P1–P11; P10 and P11 have gaps).
+- [x] Run Codex review by hand (`codex.cmd review`) on the High-risk task, and record what only Codex caught (4 bugs, see P7 and P8).
+- [x] Note friction and turn repeated friction into fixes (notes in `phase-0-findings.md`; fixes are in Phase 4).
 
 **Gate checks:**
 - The pilot log is compared with the baseline.
