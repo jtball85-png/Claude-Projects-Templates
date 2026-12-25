@@ -59,22 +59,6 @@ class BuildTemplate(unittest.TestCase):
         self.assertIn("has no agent files", r.stderr)
         self.assertTrue((self.repo / "project-template/.claude/agents/coder.md").is_file())
 
-    def test_skill_dropped_from_root_list_is_reported_and_removed(self):
-        manifest = self.repo / "library/manifest.toml"
-        text = manifest.read_text(encoding="utf-8")
-        self.assertIn('"end-of-day", "checkpoint"]', text)
-        manifest.write_text(text.replace('"end-of-day", "checkpoint"]', '"end-of-day"]'), encoding="utf-8")
-        own = self.repo / ".claude/skills/mine/SKILL.md"
-        own.parent.mkdir()
-        own.write_text("mine", encoding="utf-8")
-        r = self.build("--check")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("stale", r.stdout)
-        self.assertEqual(self.build().returncode, 0)
-        self.assertFalse((self.repo / ".claude/skills/checkpoint").exists())
-        self.assertTrue(own.is_file())
-        self.assertEqual(self.build("--check").returncode, 0)
-
     def drop_checkpoint(self):
         manifest = self.repo / "library/manifest.toml"
         text = manifest.read_text(encoding="utf-8")
@@ -89,29 +73,59 @@ class BuildTemplate(unittest.TestCase):
         self.assertEqual(self.build().returncode, 0)
         self.assertTrue((copy / "notes.md").is_file() and (copy / "SKILL.md").is_file())
 
-    def test_own_and_edited_files_in_a_dropped_skill_are_kept(self):
+    def contents(self, folder):
+        return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+
+    def test_dropped_skill_is_listed_and_never_deleted(self):
         folder = self.drop_checkpoint()
         (folder / "notes.md").write_text("mine", encoding="utf-8")
-        r = self.build()
-        self.assertEqual(r.returncode, 0)
-        self.assertIn("Kept", r.stdout)
-        self.assertTrue((folder / "notes.md").is_file())
-        self.assertFalse((folder / "SKILL.md").exists())
+        before = self.contents(folder)
+        for args in ((), ("--check",)):
+            r = self.build(*args)
+            self.assertIn("stale", r.stdout)
+            self.assertIn(".claude/skills/checkpoint", r.stdout)
+            self.assertEqual(self.contents(folder), before)
+        self.assertEqual(r.returncode, 1)
+        shutil.rmtree(folder)
+        self.assertEqual(self.build("--check").returncode, 0)
 
-        (folder / "SKILL.md").write_text("edited", encoding="utf-8")
-        self.build()
-        self.assertEqual((folder / "SKILL.md").read_text(encoding="utf-8"), "edited")
+    def test_dropped_skill_in_the_template_is_listed_and_never_deleted(self):
+        shipped = sorted((self.repo / "project-template/.agents/skills").iterdir())[0]
+        folder = shipped.with_name("old")
+        shutil.copytree(shipped, folder)
+        lock = folder / ".generated.json"
+        lock.write_text(lock.read_text(encoding="utf-8").replace(f"skills/{shipped.name}", "skills/old"), encoding="utf-8")
+        before = self.contents(folder)
+        self.assertIn("project-template/.agents/skills/old", self.build().stdout)
+        self.assertEqual(self.contents(folder), before)
+        self.assertEqual(self.build("--check").returncode, 1)
 
-    def test_linked_folder_is_left_alone(self):
-        folder = self.drop_checkpoint()
-        outside = self.tmp / "checkpoint"
-        shutil.move(folder, outside)
+    def test_own_file_inside_a_shipped_skill_is_kept(self):
+        own = self.repo / ".claude/skills/checkpoint/notes.md"
+        own.write_text("mine", encoding="utf-8")
+        self.assertIn("checkpoint/notes.md", self.build().stdout)
+        self.assertTrue(own.is_file())
+        self.assertEqual(self.build("--check").returncode, 1)
+
+    def test_codex_skills_at_the_repo_root_are_left_alone(self):
+        shutil.copytree(self.repo / "project-template/.agents", self.repo / ".agents")
+        before = self.contents(self.repo / ".agents")
+        self.assertEqual(self.build().returncode, 0)
+        self.assertEqual(self.contents(self.repo / ".agents"), before)
+        self.assertEqual(self.build("--check").returncode, 0)
+
+    def test_linked_skills_folder_loses_nothing(self):
+        outside = self.tmp / "other"
+        shutil.copytree(self.project / ".claude/skills", outside)
+        skills = self.repo / ".claude/skills"
+        shutil.rmtree(skills)
         try:
-            folder.symlink_to(outside, target_is_directory=True)
+            skills.symlink_to(outside, target_is_directory=True)
         except OSError:
             self.skipTest("this computer can't make links")
+        before = set(self.contents(outside))
         self.assertEqual(self.build().returncode, 0)
-        self.assertTrue((outside / "SKILL.md").is_file())
+        self.assertEqual(set(self.contents(outside)), before)
 
     def test_unreadable_lock_stops_with_a_reason(self):
         lock = self.project / ".claude/skills/checkpoint/.generated.json"
