@@ -11,6 +11,8 @@ Execute these steps in order. Do not skip the confirmation step, even if every c
 
 ## 1. Fetch the library
 
+If `.sync-tools-tmp` already exists here, stop and ask the user what it is: this command deletes that folder at the end.
+
 Clone the templates repo into a temp folder, shallow:
 
 ```bash
@@ -56,7 +58,7 @@ For everything approved, copy it from `.sync-tools-tmp/library/...` into this pr
 
 ## 5. Clean up
 
-Delete `.sync-tools-tmp` — always, whether earlier steps succeeded, failed, or were partially skipped. Nothing from the clone should remain in the project.
+Delete the `.sync-tools-tmp` this run cloned, whether earlier steps succeeded, failed, or were partially skipped. Never delete one that was there before. Nothing from the clone should remain in the project.
 
 ---
 

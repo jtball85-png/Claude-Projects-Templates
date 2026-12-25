@@ -173,7 +173,8 @@ def classify(unit: Unit) -> dict[str, str]:
     return status
 
 
-def write_unit(unit: Unit, status: dict[str, str], force: bool) -> None:
+def write_unit(unit: Unit, status: dict[str, str], force: bool, prune: bool = False) -> None:
+    """force overwrites edited generated files. prune also deletes files the generator doesn't ship."""
     lock = load_lock(unit)
     new_lock: dict[str, str] = {}
     for rel, data in unit.files.items():
@@ -189,7 +190,7 @@ def write_unit(unit: Unit, status: dict[str, str], force: bool) -> None:
             new_lock[rel] = lock.get(rel, "")
     for rel, st in status.items():
         p = unit.dest / rel
-        if st == "remove" or (force and st in ("orphan-customized", "extra")):
+        if st == "remove" or (prune and st in ("orphan-customized", "extra")):
             p.unlink()
     unit.dest.mkdir(parents=True, exist_ok=True)
     lock_path(unit).write_text(
@@ -202,46 +203,28 @@ def lock_drift(unit: Unit) -> bool:
     return load_lock(unit) != want
 
 
-def stale_units(dest_root: Path, units: list[Unit]) -> list[Path]:
+def stale_units(dest_root: Path, units: list[Unit], targets=tuple(TARGET_DIRS)) -> list[Path]:
     """Generated skill folders whose skill is no longer in the manifest.
 
-    Leaves out links to other places, and copies someone made under a new name.
+    These are only ever listed, never deleted: they can hold someone's own
+    files, or be links to another project. A copy under a new name isn't listed.
     """
     keep = {u.dest.resolve() for u in units}
     found = []
-    for d in TARGET_DIRS.values():
-        base = dest_root / d
-        if base.is_dir():
-            for sub in base.iterdir():
-                if not (sub / LOCK).is_file() or sub.resolve() in keep:
-                    continue
-                if sub.resolve() != base.resolve() / sub.name:
-                    continue
-                try:
-                    source = json.loads((sub / LOCK).read_text(encoding="utf-8")).get("source", "")
-                except (ValueError, AttributeError):
-                    continue
-                if source == f"library/skills/{sub.name}":
-                    found.append(sub)
+    for t in targets:
+        base = dest_root / TARGET_DIRS[t]
+        if not base.is_dir():
+            continue
+        for sub in sorted(base.iterdir()):
+            if not (sub / LOCK).is_file() or sub.resolve() in keep:
+                continue
+            try:
+                source = json.loads((sub / LOCK).read_text(encoding="utf-8")).get("source")
+            except (ValueError, AttributeError):
+                source = None
+            if source in (None, f"library/skills/{sub.name}"):
+                found.append(sub)
     return found
-
-
-def remove_stale(folder: Path) -> None:
-    """Delete the generated files that nobody edited. Keep the folder if anything else is in it."""
-    unit = Unit(f"stale:{folder.name}", "", folder)
-    for rel, h in load_lock(unit).items():
-        p = folder / rel
-        if p.is_file() and not p.is_symlink() and sha(p.read_bytes()) == h:
-            p.unlink()
-    left = [p for p in folder.rglob("*") if not p.is_dir() and p != folder / LOCK]
-    if left:
-        print(f"Kept {folder}: it holds files the generator didn't write, or that were edited. "
-              "Move them or delete the folder yourself.")
-        return
-    (folder / LOCK).unlink()
-    for p in sorted((p for p in folder.rglob("*") if p.is_dir()), reverse=True):
-        p.rmdir()
-    folder.rmdir()
 
 
 def report(units: list[Unit], statuses: list[dict[str, str]], stale: list[Path], root: Path) -> int:
@@ -256,7 +239,8 @@ def report(units: list[Unit], statuses: list[dict[str, str]], stale: list[Path],
             print(f"    {v:18} {rel}")
     for s in stale:
         changes += 1
-        print(f"stale (no longer in manifest)  {s.relative_to(root).as_posix()}")
+        print(f"stale (no longer in manifest)  {s.relative_to(root).as_posix()}  "
+              "Never deleted for you: delete the folder yourself if you don't want it.")
     return changes
 
 
@@ -283,27 +267,33 @@ def main() -> int:
         for u, st in zip(units, statuses):
             forced = u.name in args.force or u.name.split(":", 1)[1] in args.force
             if any(v != "ok" for v in st.values()) or lock_drift(u):
-                write_unit(u, st, forced)
+                write_unit(u, st, forced, prune=forced)
         print("Applied. Customized files were kept unless forced." if n else "Nothing to apply.")
         return 0
 
     jobs = [(REPO / "project-template", False), (REPO, True)]
     all_units = [(root, plan_units(manifest, root, mode)) for root, mode in jobs]
+    # The build writes only .claude/skills at the repo root, so look only there.
+    stale = {root: stale_units(root, units, ("claude",) if root == REPO else tuple(TARGET_DIRS))
+             for root, units in all_units}
 
     if args.check:
         drift = 0
         for root, units in all_units:
             statuses = [classify(u) for u in units]
-            drift += report(units, statuses, stale_units(root, units), REPO)
+            drift += report(units, statuses, stale[root], REPO)
             drift += sum(1 for u in units if lock_drift(u))
         print("No drift." if drift == 0 else "\nDrift found: edit library/, then run python scripts/build_template.py")
         return 1 if drift else 0
 
     for root, units in all_units:
         for u in units:
-            write_unit(u, classify(u), force=True)
-        for s in stale_units(root, units):
-            remove_stale(s)
+            st = classify(u)
+            write_unit(u, st, force=True)
+            for rel in sorted(rel for rel, v in st.items() if v in ("orphan-customized", "extra")):
+                print(f"kept, not from library/  {(u.dest / rel).relative_to(REPO).as_posix()}  "
+                      "Move or delete it yourself: --check fails while it's there.")
+        report([], [], stale[root], REPO)
     print("Generated. Run with --check to confirm.")
     return 0
 
