@@ -232,6 +232,8 @@ Josh closed this gate on 24 Dec and approved Phase 4. The baseline comparison wa
   - After a command enters a `secrets` folder, the guard doesn't notice it leaving through `popd`, `cd -` or the end of `( )`, so a later write in the same command can be blocked. Run the write as its own command.
   - From inside a `secrets` folder, `> $null`, `> "$LOG"` and similar can be blocked.
   - Links into a `secrets` folder under another name, wildcards in the folder's name (`sec*/`), and a separate repo inside it aren't recognized.
+  - If one command changes a file and also commits it, the project check runs before the change. Commit in a separate command.
+  - A folder can still lose a `.env` through `find -delete` or a script. Folders that tools rebuild, such as `dist` and `node_modules`, can be deleted even if they hold one.
   - `.env.example.local` counts as a secret file.
 
 ### Phase 5: Expand

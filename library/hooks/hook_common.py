@@ -13,6 +13,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from bisect import bisect_right
 from pathlib import Path
 
@@ -27,6 +28,9 @@ SAFE_WORDS = {"example", "sample", "template"}
 NOT_SECRET_TYPES = tuple(
     ".py .ps1 .sh .bat .cmd .md .js .jsx .mjs .cjs .ts .tsx .vue .svelte .css .html .go .rs .java .kt .cs .rb "
     ".php .c .h .cpp .hpp .swift .dart .gitkeep .gitignore".split())
+
+# Folders that tools rebuild. Deleting one loses nothing, even if a .env was copied into it.
+REBUILT = {".git", "node_modules", ".venv", "venv", "__pycache__", ".next", ".nuxt", "dist", "build", "out", "target"}
 
 
 # ---------- reading commands ----------
@@ -392,6 +396,33 @@ def holds_secret(folder: Path, only_addable: bool = False) -> bool:
         if any(is_secret("secrets/" + f) for f in files):
             return True
     return False
+
+
+def secret_below(folder: Path, seconds: float = 5) -> str | None:
+    """A secrets file somewhere inside a folder, leaving out folders that tools rebuild."""
+    if folder.name.lower() in REBUILT or folder.is_symlink():  # deleting a link leaves its target alone
+        return None
+    stop = time.monotonic() + seconds
+    for at, folders, files in os.walk(folder):
+        if time.monotonic() > stop:
+            return None
+        folders[:] = [d for d in folders if d.lower() not in REBUILT]
+        for f in files:
+            rel = (Path(at) / f).relative_to(folder).as_posix()
+            if is_secret(rel):
+                return rel
+    return None
+
+
+def is_forced_add(sub: str, args: list[str]) -> bool:
+    """git add -f, which also takes files that .gitignore keeps out."""
+    return sub in ("add", "stage") and any(re.match(r"^(--force$|-[a-zA-Z]*f)", a) for a in args)
+
+
+def untracked_secret(repo: Path, names: list[str]) -> str | None:
+    """A secrets file that git add -f of these names, seen from the folder `repo`, would take."""
+    listing = git(repo, "ls-files", "-o", "-z", "--full-name", "--", *names) or ""
+    return next((p for p in listing.split("\0") if p and "node_modules" not in p.split("/") and is_secret(p)), None)
 
 
 # ---------- git and the event ----------

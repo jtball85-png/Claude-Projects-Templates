@@ -1,4 +1,4 @@
-"""Guardrail: block edits to .env files and secrets folders.
+"""Guardrail: block edits to .env files and secrets folders, and deleting a folder that holds one.
 
 Self-test: python scripts/hooks/guard_secrets.py --selftest
 Reading is not covered. .env.example, .env.sample and .env.template stay editable,
@@ -6,6 +6,8 @@ and so do code and notes inside a secrets folder.
 """
 from __future__ import annotations
 
+import glob
+import os
 import re
 import sys
 import tempfile
@@ -13,7 +15,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hook_common import bash, check_cases, event_folder, git, git_call, holds_secret, is_powershell, is_secret, is_secret_from, program, resolve, run_guard, simple_commands, tool_input  # noqa: E402
+from hook_common import bash, check_cases, event_folder, git, git_call, holds_secret, is_forced_add, is_powershell, is_secret, is_secret_from, program, resolve, run_guard, secret_below, simple_commands, tool_input, untracked_secret  # noqa: E402
 
 # Every argument of these is written or removed.
 WRITES_ALL = {"tee", "rm", "del", "erase", "touch", "truncate", "shred", "mv", "move", "ren", "rename",
@@ -22,6 +24,7 @@ WRITES_ALL = {"tee", "rm", "del", "erase", "touch", "truncate", "shred", "mv", "
 # Only the last argument (or -Destination) is written.
 WRITES_LAST = {"cp", "copy", "copy-item", "cpi", "install", "ln"}
 VALUE_FLAGS = {"-value", "-inputobject", "-itemtype", "-encoding"}
+DELETES = {"rm", "remove-item", "ri", "rd", "rmdir", "del", "erase"}
 PATCH_FILE = re.compile(r"^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$", re.M)
 
 
@@ -49,6 +52,22 @@ def written_paths(words: list[str]) -> list[str]:
     return paths
 
 
+def deleted_folders(words: list[str], here: Path) -> list[Path]:
+    """Folders this command deletes with everything in them."""
+    if program(words[0]) not in DELETES:
+        return []
+    args = words[1:words.index(">")] if ">" in words else words[1:]
+    if not any(re.match(r"^(-[a-zA-Z]{0,3}[rR][a-zA-Z]{0,3}|--recursive|-rec[a-z]*|/s)$", a, re.I) for a in args):
+        return []
+    found = []
+    for a in args:
+        if a.startswith("-") or a.lower() in ("/s", "/q"):
+            continue
+        full = resolve(a, here)
+        found += [Path(p) for p in glob.glob(str(full))] if re.search(r"[*?\[]", a) and not full.exists() else [full]
+    return [f for f in found if f.is_dir()]
+
+
 def git_paths(sub: str, args: list[str]) -> list[str]:
     plain = [a for a in args if not a.startswith("-")]
     if sub in ("add", "stage", "mv"):
@@ -67,6 +86,8 @@ def git_paths(sub: str, args: list[str]) -> list[str]:
 
 def decide(event: dict):
     data, cwd = tool_input(event), event_folder(event)
+    folders: list[Path] = []
+    forced: list[tuple[Path, list[str]]] = []
     paths = [(str(data[k]), cwd, False) for k in ("file_path", "notebook_path", "path") if data.get(k)]
     command = data.get("command") or data.get("patch") or data.get("input")
     if command:
@@ -75,12 +96,17 @@ def decide(event: dict):
         if event.get("tool_name") != "apply_patch":
             for words, here in simple_commands(command, cwd, is_powershell(event)):
                 paths += [(p, here, False) for p in written_paths(words)]
+                folders += deleted_folders(words, here)
                 call = git_call(words, here)
                 if call:
                     sub, args, folder = call
-                    adding = sub in ("add", "stage") and not any(re.match(r"^(--force|-[a-zA-Z]*f)", a) for a in args)
+                    adding = sub in ("add", "stage") and not is_forced_add(sub, args)
+                    if is_forced_add(sub, args):
+                        names = [str(resolve(a, folder)) if resolve(a, folder).exists() else a
+                                 for a in args if not a.startswith("-")]
+                        forced.append((folder, names or [":/"]))
                     paths += [(p, folder, adding) for p in git_paths(sub, args)]
-    if not paths:
+    if not (paths or folders or forced):
         return None
     tops: dict[Path, Path | None] = {}
 
@@ -100,6 +126,16 @@ def decide(event: dict):
             return "deny", (f"Blocked: {p} holds secrets, so Claude and Codex don't change it. "
                             "Tell Josh which variable names are needed; he edits the file himself. "
                             "Put names without values in .env.example.")
+    for folder in folders:
+        inside = secret_below(Path(os.path.normpath(folder)))
+        if inside:
+            return "deny", (f"Blocked: deleting {folder.name or folder} would also delete {inside}, which holds secrets. "
+                            "Delete the other files by name, or ask Josh to delete the folder.")
+    for folder, names in forced:
+        inside = untracked_secret(folder, names)
+        if inside:
+            return "deny", (f"Blocked: git add -f would also add {inside}, which holds secrets. "
+                            "Add the files you need by name.")
     return None
 
 
@@ -124,6 +160,24 @@ def outside_cases(tmp: Path) -> list:
     cases += [(f"{c} (in {d.relative_to(tmp).as_posix()})", bash(c, str(d)), None) for d in (named, parent) for c in ordinary]
     cases += [(f"cd into {d.name}, then add", bash(f"cd '{d.as_posix()}' && git add .", str(tmp)), None) for d in (named, parent)]
     return cases
+
+
+def nested_cases(tmp: Path) -> list:
+    """A .env inside an ordinary folder."""
+    git(tmp, "init", "-q")
+    for name in ("config/.env", "config/app.json", "src/a.py", "src/deep/.env", "vault/secrets/key.json", "docs/.env.example",
+                 "node_modules/x/.env", "dist/.env", "app/node_modules/x/.env", "my files/.env"):
+        (tmp / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp / name).write_text("x", encoding="utf-8")
+    (tmp / ".gitignore").write_text(".env\nnode_modules/\n", encoding="utf-8")
+    no = ("rm -rf config", "rm -r config/", "rm -fr ./src", "rm --recursive config", "cd src && rm -rf deep", "rm -rf vault",
+          "rm -rf .", "rm -rf *", "rm -rf conf*", "rm -rf 'my files'", "Remove-Item config -Recurse -Force",
+          "Remove-Item -Recurse -Force .\\config", "cmd /c rd /s /q config", "rm -rf docs config",
+          "git add -f src", "git add -f .", "git add --force src/deep", "git add -Af", "cd src && git add -f .", "git -C src add -f deep")
+    ok = ("rm -rf docs", "rm -rf node_modules", "rm -rf dist", "rm -rf app", "rm -f config/app.json", "rm config/*.json", "rm -rf nothere",
+          "git add src", "git add -f src/a.py", "git add -f docs", "git add -f dist/x.js", "rmdir config", "ls -R config", "git rm -r --cached config",
+          "Remove-Item docs -Recurse -Force", "Remove-Item config\\app.json -Force")
+    return [(f"nested: {c}", bash(c, str(tmp)), "deny") for c in no] + [(f"nested: {c}", bash(c, str(tmp)), None) for c in ok]
 
 
 def folder_cases(tmp: Path) -> list:
@@ -190,7 +244,7 @@ def selftest() -> int:
         "rm -rf node_modules/secrets")]
     cases += [(c, bash(c, "/work/app"), None) for c in ("cp .env.example .env.example.bak", "rm .env.local.sample")]
     with tempfile.TemporaryDirectory() as tmp:
-        for name, more in (("in", folder_cases), ("out", outside_cases)):
+        for name, more in (("in", folder_cases), ("out", outside_cases), ("nested", nested_cases)):
             folder = Path(tmp).resolve() / name
             folder.mkdir()
             cases += more(folder)

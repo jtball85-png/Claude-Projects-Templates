@@ -21,7 +21,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hook_common import bash, event_folder, git, git_commands, holds_secret, is_powershell, is_secret, is_secret_from, resolve, run_guard, tool_input  # noqa: E402
+from hook_common import bash, event_folder, git, git_commands, holds_secret, is_forced_add, is_powershell, is_secret, is_secret_from, resolve, run_guard, tool_input, untracked_secret  # noqa: E402
 
 CONFIG = Path("scripts") / "project-check.json"
 MAX_TIMEOUT = 540  # below the 600 s hook timeout, so this guard answers first
@@ -98,7 +98,7 @@ def real(path) -> str:
     return os.path.normcase(os.path.realpath(path))
 
 
-def secret_in_commit(commit: dict, added: list[str], folder: Path, top: Path) -> str | None:
+def secret_in_commit(commit: dict, added: list[str], folder: Path, top: Path, forced: list[str] = []) -> str | None:
     """A secret file this commit would save, looking inside named folders too."""
     named = [p for p in commit["paths"] if is_secret_from(p, folder, top, folder)
              and (not resolve(p, folder).is_dir() or holds_secret(resolve(p, folder), only_addable=True))]
@@ -109,14 +109,21 @@ def secret_in_commit(commit: dict, added: list[str], folder: Path, top: Path) ->
     if commit["all"]:  # -a takes every changed file Git already tracks
         places.append(":/")
     found = []
+    if forced:  # git add -f also takes ignored files, which git status doesn't list
+        taken = untracked_secret(top, from_top(forced, top))
+        if taken and (not commit["paths"] or commit["include"] or covered(taken, commit["paths"], top, folder)):
+            return taken
     if places:
-        listing = git(top, "status", "--porcelain", "-z", "-uall", "--no-renames", "--",
-                      *[os.path.relpath(real(p), real(top)) if p not in EVERYTHING else "." for p in places]) or ""
+        listing = git(top, "status", "--porcelain", "-z", "-uall", "--no-renames", "--", *from_top(places, top)) or ""
         for entry in listing.split("\0"):
             state, path = entry[:2], entry[3:]
             if path and "D" not in state and (state != "??" or covered(path, added, top, folder)):
                 found.append(path)
     return next((p for p in in_index + found if is_secret(p)), None)
+
+
+def from_top(paths: list[str], top: Path) -> list[str]:
+    return [os.path.relpath(real(p), real(top)) if p not in EVERYTHING else "." for p in paths]
 
 
 def covered(path: str, names: list[str], top: Path, folder: Path) -> bool:
@@ -194,11 +201,14 @@ def decide(event: dict):
     if not command:
         return None
     added: list[str] = []
+    forced: list[str] = []
     note = None
     checked: dict[Path, tuple[str, str] | None] = {}
     for sub, args, folder in git_commands(command, event_folder(event), is_powershell(event)):
         if sub in ("add", "stage", "rm", "mv"):
             added += add_paths(args, folder)
+            if is_forced_add(sub, args):
+                forced += add_paths(args, folder)
             continue
         if sub != "commit":
             continue
@@ -207,7 +217,7 @@ def decide(event: dict):
         if commit["dry_run"] or not top_text:
             continue  # nothing is committed, or git itself will refuse
         top = Path(top_text.strip())
-        secret = secret_in_commit(commit, added, folder, top)
+        secret = secret_in_commit(commit, added, folder, top, forced)
         if secret:
             return "deny", f"Commit blocked: {secret} holds secrets and must not reach GitHub."
         git_dir = Path((git(folder, "rev-parse", "--absolute-git-dir") or "").strip())
@@ -325,6 +335,14 @@ def selftest() -> int:
             run("add", "-f", ".env")
             check("staged .env", "git commit -m x", "deny", "secrets")
             run("commit", "-qm", "oops", "--", ".env")
+            (repo / "conf").mkdir()
+            (repo / "conf" / ".env").write_text("A=1\n", encoding="utf-8")
+            (repo / "conf" / "c.txt").write_text("1\n", encoding="utf-8")
+            (repo / ".git" / "info" / "exclude").write_text("conf/.env\n", encoding="utf-8")
+            check("ignored .env in a forced folder", "git add -f conf && git commit -m x -- conf", "deny", "conf/.env")
+            check("ignored .env, no names", "git add -f conf && git commit -m x", "deny", "conf/.env")
+            check("ignored .env, not forced", "git add conf && git commit -m x -- conf", None)
+            check("forced folder, other file committed", "git add -f conf && git commit -m x -- conf/c.txt", None)
             run("rm", "-q", "--cached", ".env")
             check("untracking .env", 'git commit -m "Stop tracking .env"', None)
             run("commit", "-qm", "stop tracking")
