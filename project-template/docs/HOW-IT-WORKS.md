@@ -73,7 +73,7 @@ Three small scripts in `scripts/hooks/` check what Claude and Codex are about to
 
 | Guardrail | Blocks | Still allowed |
 | --- | --- | --- |
-| `guard_secrets.py` | Changing `.env` files, or data in a `secrets` folder | `.env.example`, code and notes in a `secrets` folder, reading |
+| `guard_secrets.py` | Changing `.env` files, or data in a `secrets` folder. Deleting, or adding with `git add -f`, a folder that holds one | `.env.example`, code and notes in a `secrets` folder, reading |
 | `guard_push.py` | `git push` with any force option | Normal pushes |
 | `guard_commit.py` | Commits that don't name their files when others are staged, `git commit -a`, commits of the whole folder, commits of secret files, and commits while the project check fails | Commits of only the memory files, even while the check fails |
 
@@ -133,5 +133,6 @@ It first asks whether this is an app (something that runs in a browser) or anoth
 ## More tools
 
 - `/sync-tools` pulls the latest skills, dev-team agents and guardrails from `library/` in the Claude-Projects-Templates repo, for both Claude and Codex. It never overwrites a file you've edited without asking.
+- `/retro` looks back over recent sessions and proposes up to five changes to your rules and tools, each with its evidence. It changes only what you pick. Run it about once a month.
 - The skills `markitdown`, `audit-phase` and `publish-to-github` ship with the template. See `.claude/skills/`.
 - API-key syncing through Bitwarden is opt-in. Copy it from `library/tools/bitwarden-env-sync/` in the templates repo when a project needs it.

@@ -26,6 +26,7 @@ Full guide: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 | `/checkpoint` | Mid-session, before `/clear` |
 | `/dev-team` | Optional: Pair and High-risk work through the architect, coder, tester and manager subagents, with a Codex review at High risk |
 | `/sync-tools` | Optional: pull the latest tools from `library/` in the templates repo |
+| `/retro` | About once a month: suggests what to improve or remove in this setup. Changes only what you pick |
 
 ## What lives where
 
@@ -33,7 +34,7 @@ Full guide: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 your-project/
   .claude/
     agents/        architect, coder, tester, manager (generated; used by /dev-team)
-    skills/        the six skills above + markitdown, audit-phase, publish-to-github (generated)
+    skills/        the seven skills above + markitdown, audit-phase, publish-to-github (generated)
     settings.json  switches the guardrails on for Claude
   .agents/skills/  the skills Codex can use (generated)
   .codex/          switches the guardrails on for Codex, and a reviewer agent

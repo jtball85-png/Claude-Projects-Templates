@@ -1,0 +1,7 @@
+{
+  "source": "library/skills/retro",
+  "generator": "scripts/build_template.py",
+  "files": {
+    "SKILL.md": "1aa3f51a861a2c8f859817de08c32f88bc7073034f08a99d0fca42579646cd35"
+  }
+}

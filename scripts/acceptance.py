@@ -24,7 +24,7 @@ REPO = Path(__file__).resolve().parent.parent
 MEMORY = ("project-context.md", "project-memory.md", "project-context-archive.md", "project-memory-archive.md")
 # /end-of-day replaces these on purpose, so their old text may go.
 REPLACED = ("Last updated:", "Last commit:", "In progress:", "Branch:", "- [ ]")
-RITUALS = ("start-of-day", "end-of-day", "checkpoint", "new-project", "dev-team", "sync-tools")
+RITUALS = ("start-of-day", "end-of-day", "checkpoint", "new-project", "dev-team", "sync-tools", "retro")
 results: list[tuple[str, str]] = []
 
 
@@ -205,11 +205,30 @@ def main() -> int:
         text = (p / ".claude/skills/dev-team/SKILL.md").read_text(encoding="utf-8")
         assert "Codex unavailable: Claude-only review" in text
 
-    @check("Skills with side effects can't be started by Claude on its own")
+    @check("Skills with side effects can't be started by Claude or Codex on their own")
     def _(tmp):
         for name in RITUALS:
             text = (REPO / "library" / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
             assert "\ndisable-model-invocation: true\n" in text.split("\n---\n")[0] + "\n", name
+        for name in (*RITUALS, "publish-to-github"):  # the same rule for Codex, for those it gets
+            if (REPO / "project-template/.agents/skills" / name).is_dir():
+                text = (REPO / "project-template/.agents/skills" / name / "agents/openai.yaml").read_text(encoding="utf-8")
+                assert "allow_implicit_invocation: false" in text, name
+
+    @check("The template stays within its limits, and works on its own")
+    def _(tmp):
+        repo = copy_of("HEAD", tmp / "t")
+        p = start_project(repo / "project-template", tmp / "p")
+        skills = {f.parent.name for d in (".claude", ".agents") for f in (p / d / "skills").glob("*/SKILL.md")}
+        agents = list((p / ".claude/agents").glob("*.md"))
+        hooks = [f for f in (p / "scripts/hooks").glob("*.py") if f.name != "hook_common.py"]
+        lines = len((p / "AGENTS.md").read_text(encoding="utf-8").splitlines())
+        assert len(skills) <= 10 and len(agents) <= 5 and len(hooks) <= 4 and lines < 200, (skills, agents, hooks, lines)
+        links = [f for f in git(repo, "ls-files", "-s", "project-template").splitlines() if f.startswith(("120000", "160000"))]
+        assert not links, links
+        # only /sync-tools, and the guide's line about it, may mention the templates repo
+        named = set(git(p, "grep", "-l", "Claude-Projects-Templates", ok=False).split())
+        assert named <= {".claude/skills/sync-tools/SKILL.md", "docs/HOW-IT-WORKS.md"}, named
 
     @check("Everything older projects sync from is still in place")
     def _(tmp):
