@@ -99,12 +99,17 @@ def load_lock(unit: Unit) -> dict[str, str]:
     p = lock_path(unit)
     if not p.is_file():
         return {}
-    files = json.loads(p.read_text(encoding="utf-8")).get("files", {})
+    try:
+        files = json.loads(p.read_text(encoding="utf-8")).get("files", {})
+        if not isinstance(files, dict):
+            raise ValueError('"files" is not a list of names and hashes')
+    except (ValueError, AttributeError) as e:
+        sys.exit(f"{p} can't be read ({e}). Restore it from git, then run this again.")
     base = unit.dest.resolve()
     for rel in files:  # these paths can be deleted, so none may point outside the folder
         if "\\" in rel or ":" in rel or not (base / rel).resolve().is_relative_to(base) or (base / rel).resolve() == base:
             sys.exit(f"{p} lists a path outside its own folder: {rel!r}. Nothing was changed there. "
-                     "Restore that file from git, then run this again.")
+                     "Restore the list from git, or remove the link if the file is one, then run this again.")
     return files
 
 
@@ -185,16 +190,45 @@ def lock_drift(unit: Unit) -> bool:
 
 
 def stale_units(dest_root: Path, units: list[Unit]) -> list[Path]:
-    """Generated skill folders whose skill is no longer in the manifest."""
+    """Generated skill folders whose skill is no longer in the manifest.
+
+    Leaves out links to other places, and copies someone made under a new name.
+    """
     keep = {u.dest.resolve() for u in units}
     found = []
     for d in TARGET_DIRS.values():
         base = dest_root / d
         if base.is_dir():
             for sub in base.iterdir():
-                if (sub / LOCK).is_file() and sub.resolve() not in keep:
+                if not (sub / LOCK).is_file() or sub.resolve() in keep:
+                    continue
+                if sub.resolve() != base.resolve() / sub.name:
+                    continue
+                try:
+                    source = json.loads((sub / LOCK).read_text(encoding="utf-8")).get("source", "")
+                except (ValueError, AttributeError):
+                    continue
+                if source == f"library/skills/{sub.name}":
                     found.append(sub)
     return found
+
+
+def remove_stale(folder: Path) -> None:
+    """Delete the generated files that nobody edited. Keep the folder if anything else is in it."""
+    unit = Unit(f"stale:{folder.name}", "", folder)
+    for rel, h in load_lock(unit).items():
+        p = folder / rel
+        if p.is_file() and not p.is_symlink() and sha(p.read_bytes()) == h:
+            p.unlink()
+    left = [p for p in folder.rglob("*") if not p.is_dir() and p != folder / LOCK]
+    if left:
+        print(f"Kept {folder}: it holds files the generator didn't write, or that were edited. "
+              "Move them or delete the folder yourself.")
+        return
+    (folder / LOCK).unlink()
+    for p in sorted((p for p in folder.rglob("*") if p.is_dir()), reverse=True):
+        p.rmdir()
+    folder.rmdir()
 
 
 def report(units: list[Unit], statuses: list[dict[str, str]], stale: list[Path], root: Path) -> int:
@@ -256,9 +290,7 @@ def main() -> int:
         for u in units:
             write_unit(u, classify(u), force=True)
         for s in stale_units(root, units):
-            for p in sorted(s.rglob("*"), reverse=True):
-                p.unlink() if p.is_file() else p.rmdir()
-            s.rmdir()
+            remove_stale(s)
     print("Generated. Run with --check to confirm.")
     return 0
 

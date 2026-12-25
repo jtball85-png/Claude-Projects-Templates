@@ -17,8 +17,9 @@ git status --porcelain -- .claude/skills .agents/skills .claude/agents
 ls -d .sync-tools-tmp
 ```
 
+- If this folder isn't a git repo, stop: there would be no way back.
 - If the first command lists anything, stop. Those are uncommitted changes, and the sync commit would include them. Ask Josh to commit them first.
-- If `.sync-tools-tmp` already exists, stop and show Josh what's in it. Don't delete it: this run didn't create it.
+- The second command should say the folder doesn't exist. If `.sync-tools-tmp` is there, stop and show Josh what's in it. Don't delete it: this run didn't create it.
 
 Then:
 
