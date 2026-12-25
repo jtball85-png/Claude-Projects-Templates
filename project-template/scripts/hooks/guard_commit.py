@@ -22,7 +22,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hook_common import bash, event_folder, git, git_commands, holds_secret, is_powershell, is_secret, resolve, run_guard, tool_input  # noqa: E402
+from hook_common import bash, event_folder, git, git_commands, holds_secret, is_powershell, is_secret, is_secret_at, resolve, run_guard, tool_input  # noqa: E402
 
 CONFIG = Path("scripts") / "project-check.json"
 MAX_TIMEOUT = 540  # below the 600 s hook timeout, so this guard answers first
@@ -101,12 +101,14 @@ def real(path) -> str:
 
 def secret_in_commit(commit: dict, added: list[str], folder: Path, top: Path) -> str | None:
     """A secret file this commit would save, looking inside named folders too."""
-    named = [p for p in commit["paths"] if is_secret(str(resolve(p, folder)), top)
+    named = [p for p in commit["paths"] if is_secret_at(p, folder, top)
              and (not resolve(p, folder).is_dir() or holds_secret(resolve(p, folder), only_addable=True))]
     if named:
         return named[0]
     in_index = [] if commit["paths"] and not commit["include"] else staged(folder)
     places = [str(resolve(p, folder)) for p in commit["paths"] if p not in EVERYTHING] + added
+    if commit["all"]:  # -a takes every changed file Git already tracks
+        places.append(":/")
     found = []
     if places:
         listing = git(top, "status", "--porcelain", "-z", "-uall", "--no-renames", "--",
@@ -342,6 +344,15 @@ def selftest() -> int:
             config(ok)
             (repo / ".git" / "MERGE_HEAD").write_text("0" * 40 + "\n", encoding="utf-8")
             check("finishing a merge", "git commit --no-edit", None)
+            check("finishing a merge with -a", "git commit -a --no-edit", None)
+            run("add", "-f", ".env")
+            (repo / ".git" / "MERGE_HEAD").unlink()
+            run("commit", "-qm", "tracked .env", "--", ".env")
+            (repo / ".git" / "MERGE_HEAD").write_text("0" * 40 + "\n", encoding="utf-8")
+            check("merge, tracked .env unchanged", "git commit -a --no-edit", None)
+            (repo / ".env").write_text("A=2\n", encoding="utf-8")
+            check("merge with -a takes a changed .env", "git commit -a --no-edit", "deny", ".env")
+            check("merge without -a leaves it", "git commit --no-edit", None)
     finally:
         os.environ.clear()
         os.environ.update(env_backup)

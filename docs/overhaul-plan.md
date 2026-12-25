@@ -222,9 +222,9 @@ Josh closed this gate on 24 Dec and approved Phase 4. The baseline comparison wa
 
 - Built: three guardrails in `library/hooks/`, switched on by `.claude/settings.json` and `.codex/hooks.json`; the Codex review step in `/dev-team`; the reviewer agent; `docs/upgrade-and-restore.md`; `scripts/acceptance.py`.
 - Different from the plan: `/dev-team` runs `codex review` itself, because the plugin blocks Claude from starting `/codex:review`. Codex hooks are in `hooks.json`, not `config.toml`. The reviewer agent is read-only by instruction, because Codex ignores a sandbox setting in agent files.
-- Review: Claude-only so far; the Codex review comes with the Windows checks. Josh approved a second and third fix round. The last re-test confirmed every fix and found nothing that should hold the work back.
+- Review: three Claude fix rounds, then a Codex review that found three more serious gaps. Those were fixed in a fourth round. Josh approved each extra round.
 - Known limits, not fixed:
-  - After `cd` into a `secrets` folder, a subfolder of keys can be deleted by its short name (`cd vault/secrets`, then `rm -r prod`).
+  - `git clean -x` deletes ignored files, including `.env`, and isn't blocked.
   - Two heredocs on one line, an indented `"@` inside a PowerShell here-string, and some quoted Windows paths in a commit message can block a harmless command.
   - A command with one unclosed quote and about 40,000 escaped quotes is slow enough to time out, and then it isn't checked.
   - `.env.example.local` counts as a secret file.

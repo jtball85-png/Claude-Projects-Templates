@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hook_common import bash, check_cases, event_folder, git, holds_secret, is_powershell, is_secret, program, resolve, run_guard, simple_commands, tool_input  # noqa: E402
+from hook_common import bash, check_cases, event_folder, git, git_call, holds_secret, is_powershell, is_secret_at, program, resolve, run_guard, simple_commands, tool_input  # noqa: E402
 
 # Every argument of these is written or removed.
 WRITES_ALL = {"tee", "rm", "del", "erase", "touch", "truncate", "shred", "mv", "move", "ren", "rename",
@@ -46,8 +46,6 @@ def written_paths(words: list[str]) -> list[str]:
         paths += plain if scripted else plain[1:]  # the first word is the edit itself, not a file
     elif name == "dd":
         paths += [a[3:] for a in args if a.startswith("of=")]
-    elif name == "git" and args:
-        paths += git_paths(args[0], args[1:])
     return paths
 
 
@@ -76,14 +74,20 @@ def decide(event: dict):
         paths += [(p, cwd, False) for p in PATCH_FILE.findall(text)]
         if event.get("tool_name") != "apply_patch":
             for words, here in simple_commands(command, cwd, is_powershell(event)):
-                adding = words[1:2] in (["add"], ["stage"]) and not any(re.match(r"^(--force|-[a-zA-Z]*f)", w) for w in words[2:])
-                paths += [(p, here, adding) for p in written_paths(words)]
+                paths += [(p, here, False) for p in written_paths(words)]
+                call = git_call(words, here)
+                if call:
+                    sub, args, folder = call
+                    adding = sub in ("add", "stage") and not any(re.match(r"^(--force|-[a-zA-Z]*f)", a) for a in args)
+                    paths += [(p, folder, adding) for p in git_paths(sub, args)]
     if not paths:
         return None
-    top = git(cwd, "rev-parse", "--show-toplevel")
-    roots = [cwd] + ([Path(top.strip())] if top else [])
+    tops: dict[Path, Path | None] = {}
     for p, here, adding in paths:
-        if not all(is_secret(p, r) for r in roots):
+        if here not in tops:
+            text = git(here, "rev-parse", "--show-toplevel") or git(cwd, "rev-parse", "--show-toplevel")
+            tops[here] = Path(text.strip()) if text else None
+        if not is_secret_at(p, here, tops[here]):
             continue
         full = resolve(p, here)
         if not full.is_dir() or holds_secret(full, adding):  # a folder is judged by the files in it
@@ -102,12 +106,21 @@ def folder_cases(tmp: Path) -> list:
         (tmp / name).write_text("x", encoding="utf-8")
     (tmp / ".gitignore").write_text("kept/secrets/key.json\n", encoding="utf-8")
     ok = ("git add src/secrets", "git add src/secrets/", "rm -r src/secrets", "git add kept/secrets",
-          "cd src && git add secrets", "git add src/secrets/api", "rm -r src/secrets/api")
+          "cd src && git add secrets", "git add src/secrets/api", "rm -r src/secrets/api",
+          "cd src/secrets && rm manager.ts", "git -C src add secrets", "git -C src restore -- secrets/manager.ts",
+          "cd vault/secrets && rm ../notes.txt", "cd vault/secrets && cd .. && rm notes.txt")
     no = ("git add vault/secrets", "rm -r vault/secrets", "git add -f kept/secrets", "rm -r kept/secrets",
           "cd vault && git add secrets", "cd src && rm -r ../vault/secrets",
           "rm -r vault/secrets/prod", "git rm -r vault/secrets/prod", "git add vault/secrets/prod",
-          "Remove-Item -Recurse vault/secrets/prod", "git add -vf kept/secrets", "git add -Af kept/secrets")
-    return [(c, bash(c, str(tmp)), None) for c in ok] + [(c, bash(c, str(tmp)), "deny") for c in no]
+          "Remove-Item -Recurse vault/secrets/prod", "git add -vf kept/secrets", "git add -Af kept/secrets",
+          "cd vault/secrets && rm key.json", "cd vault/secrets && rm -r prod", "cd vault/secrets/prod; echo x > key.json",
+          "git -C vault restore -- .env", "git -C vault restore secrets/key.json", "git -C vault/secrets rm key.json",
+          "git -C vault checkout -- .env", "git --no-pager -C vault add -f .env", "cd vault/secrets && rm *",
+          f"cd '{tmp}/vault/secrets' && rm key.json")
+    inside = str(tmp / "vault" / "secrets")
+    return [("session opened inside secrets", bash("rm key.json", inside), "deny"),
+            ("and writing outside it", bash("rm ../notes.txt", inside), None)] + [
+        (c, bash(c, str(tmp)), None) for c in ok] + [(c, bash(c, str(tmp)), "deny") for c in no]
 
 
 def selftest() -> int:

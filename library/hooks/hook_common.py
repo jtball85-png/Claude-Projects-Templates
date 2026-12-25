@@ -299,20 +299,28 @@ def resolve(path: str, base: Path) -> Path:
     return p if p.is_absolute() else base / p
 
 
+def git_call(words: list[str], here: Path):
+    """(subcommand, args, folder) if these words run git, else None. Follows git -C."""
+    if program(words[0]) != "git":
+        return None
+    i = 1
+    while i < len(words) and words[i].startswith("-"):
+        if words[i] in GIT_OPTIONS_WITH_VALUE:
+            if words[i] in ("-C", "--work-tree") and i + 1 < len(words):
+                here = resolve(words[i + 1], here)
+            i += 1
+        elif words[i].startswith("--work-tree="):
+            here = resolve(words[i].split("=", 1)[1], here)
+        i += 1
+    return (words[i], words[i + 1:], here) if i < len(words) else None
+
+
 def git_commands(command, cwd: Path, powershell: bool = False):
     """Yield (subcommand, args, folder) for every git call."""
     for words, here in simple_commands(command, cwd, powershell):
-        if program(words[0]) != "git":
-            continue
-        i = 1
-        while i < len(words) and words[i].startswith("-"):
-            if words[i] in GIT_OPTIONS_WITH_VALUE:
-                if words[i] == "-C" and i + 1 < len(words):
-                    here = resolve(words[i + 1], here)
-                i += 1
-            i += 1
-        if i < len(words):
-            yield words[i], words[i + 1:], here
+        call = git_call(words, here)
+        if call:
+            yield call
 
 
 # ---------- secrets ----------
@@ -344,6 +352,18 @@ def is_secret(path: str, root: Path | None = None) -> bool:
     if name.endswith(NOT_SECRET_TYPES) or is_sample(name) or "node_modules" in parts:
         return False
     return any(p in ("secrets", ".secrets") for p in folders)
+
+
+def is_secret_at(path: str, here: Path, top: Path | None) -> bool:
+    """is_secret for a path as written in a command that runs in folder `here`."""
+    full = Path(os.path.normpath(resolve(path, here)))
+    if top is None:
+        return is_secret(path) or is_secret(str(full))
+    if not full.is_relative_to(top):  # the same folder can have two names, through a link
+        real = Path(os.path.realpath(full.parent)) / full.name
+        full = real if real.is_relative_to(os.path.realpath(top)) else full
+        top = Path(os.path.realpath(top)) if real is full else top
+    return is_secret(str(full), top)
 
 
 def holds_secret(folder: Path, only_addable: bool = False) -> bool:
