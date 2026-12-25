@@ -2,9 +2,9 @@
   "source": "library/hooks",
   "generator": "scripts/build_template.py",
   "files": {
-    "guard_commit.py": "435a2b0c57db0d1128d1547fb50a6290dcb7d02e0aa97ecd31503a1e8f5c0e2c",
-    "guard_push.py": "9212711653d8e5a2f4dc7ae12e71797b5df92842f6c006b5133ad8025c891987",
-    "guard_secrets.py": "d2385709bb8cf2ff10dcde79156a94eec1a0c0595b57f817d5aced8c335fe259",
-    "hook_common.py": "c23a4c29dad19269992598c72864e8ca2d0b56aa14c1b315e76e0e854f6f733d"
+    "guard_commit.py": "42659a4f83d41094955c978a4bdf8220ae6c9189c4b6d2471cc31ae415b0d9e8",
+    "guard_push.py": "79e3285010a51cba70105a1969c5561c78a2c8b37e9d44232e70fbda58dbd8c5",
+    "guard_secrets.py": "689e6c8aae9d1f4170ebd54cfcf83b3a9d237edc57e6592eb4e3168436c2373b",
+    "hook_common.py": "9a37571785b5d75007e7fb515cbddf06ef2a4297e7286e83e9f7ddd5502e403f"
   }
 }

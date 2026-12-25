@@ -21,7 +21,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hook_common import bash, event_folder, git, git_commands, is_powershell, is_secret, resolve, run_guard, tool_input  # noqa: E402
+from hook_common import bash, event_folder, git, git_commands, holds_secret, is_powershell, is_secret, resolve, run_guard, tool_input  # noqa: E402
 
 CONFIG = Path("scripts") / "project-check.json"
 MAX_TIMEOUT = 540  # below the 600 s hook timeout, so this guard answers first
@@ -100,7 +100,8 @@ def real(path) -> str:
 
 def secret_in_commit(commit: dict, added: list[str], folder: Path, top: Path) -> str | None:
     """A secret file this commit would save, looking inside named folders too."""
-    named = [p for p in commit["paths"] if is_secret(str(resolve(p, folder)), top)]
+    named = [p for p in commit["paths"] if is_secret(str(resolve(p, folder)), top)
+             and (not resolve(p, folder).is_dir() or holds_secret(resolve(p, folder), only_addable=True))]
     if named:
         return named[0]
     in_index = [] if commit["paths"] and not commit["include"] else staged(folder)
@@ -282,6 +283,12 @@ def selftest() -> int:
             check("add everything", "git add -A && git commit -m x", "deny")
             check("add -Av", "git add -Av && git commit -m x", "deny", "takes everything")
             check("PowerShell .\\", "git add .\\ ; git commit -m x -- .\\", "deny", "whole folder")
+            check("PowerShell add only", "git add .\\ ; git commit -m x", "deny", "takes everything")
+            check("PowerShell add only, no space", "git add .\\; git commit -m x", "deny", "takes everything")
+            check("git rev-parse", "git commit -m x -- $(git rev-parse --show-toplevel)", "deny", "whole folder")
+            check("backtick pwd", 'git commit -m x -- "`pwd`"', "deny", "whole folder")
+            check("tilde plus", "git commit -m x -- ~+", "deny", "whole folder")
+            check("command inside backticks", "echo `git commit -am x`", "deny", "-a")
             check("full path of the repo", f'git commit -m x -- "{repo}"', "deny", "whole folder")
             check("$PWD", 'git commit -m x -- "$PWD"', "deny", "whole folder")
             check("timeout", "timeout 60 git commit -am x", "deny", "-a")
@@ -302,6 +309,10 @@ def selftest() -> int:
             check("secret file", "git commit -m x -- .env", "deny", "secrets")
             (repo / "src" / "secrets").mkdir(parents=True)
             (repo / "src" / "secrets" / "key.json").write_text("{}", encoding="utf-8")
+            (repo / "lib" / "secrets").mkdir(parents=True)
+            (repo / "lib" / "secrets" / "store.ts").write_text("x", encoding="utf-8")
+            check("code in a secrets folder", "git add lib/secrets && git commit -m x -- lib/secrets", None)
+            check("data in a secrets folder", "git commit -m x -- src/secrets", "deny", "secrets")
             check("secret inside a named folder", "git add src && git commit -m x -- src", "deny", "key.json")
             check("untracked secret not added", "git commit -m x -- src a.txt", None)
             (repo / ".env").write_text("A=1\n", encoding="utf-8")

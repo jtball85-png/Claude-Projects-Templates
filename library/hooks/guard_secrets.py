@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from hook_common import bash, check_cases, event_folder, git, is_powershell, is_secret, program, run_guard, simple_commands, tool_input  # noqa: E402
+from hook_common import bash, check_cases, event_folder, git, holds_secret, is_powershell, is_secret, program, resolve, run_guard, simple_commands, tool_input  # noqa: E402
 
 # Every argument of these is written or removed.
 WRITES_ALL = {"tee", "rm", "del", "erase", "touch", "truncate", "shred", "mv", "move", "ren", "rename",
@@ -68,24 +69,42 @@ def git_paths(sub: str, args: list[str]) -> list[str]:
 
 def decide(event: dict):
     data, cwd = tool_input(event), event_folder(event)
-    paths = [str(data[k]) for k in ("file_path", "notebook_path", "path") if data.get(k)]
+    paths = [(str(data[k]), cwd, False) for k in ("file_path", "notebook_path", "path") if data.get(k)]
     command = data.get("command") or data.get("patch") or data.get("input")
     if command:
         text = command if isinstance(command, str) else "\n".join(map(str, command))
-        paths += PATCH_FILE.findall(text)
+        paths += [(p, cwd, False) for p in PATCH_FILE.findall(text)]
         if event.get("tool_name") != "apply_patch":
-            for words, _ in simple_commands(command, cwd, is_powershell(event)):
-                paths += written_paths(words)
+            for words, here in simple_commands(command, cwd, is_powershell(event)):
+                adding = words[1:2] in (["add"], ["stage"]) and not {"-f", "--force"} & set(words)
+                paths += [(p, here, adding) for p in written_paths(words)]
     if not paths:
         return None
     top = git(cwd, "rev-parse", "--show-toplevel")
     roots = [cwd] + ([Path(top.strip())] if top else [])
-    for p in paths:
-        if all(is_secret(p, r) for r in roots):
+    for p, here, adding in paths:
+        if not all(is_secret(p, r) for r in roots):
+            continue
+        full = resolve(p, here)
+        if not full.is_dir() or holds_secret(full, adding):  # a folder is judged by the files in it
             return "deny", (f"Blocked: {p} holds secrets, so Claude and Codex don't change it. "
                             "Tell Josh which variable names are needed; he edits the file himself. "
                             "Put names without values in .env.example.")
     return None
+
+
+def folder_cases(tmp: Path) -> list:
+    """Real folders: src/secrets holds code, vault/secrets holds a key, kept/secrets an ignored key."""
+    git(tmp, "init", "-q")
+    for name in ("src/secrets/manager.ts", "vault/secrets/key.json", "kept/secrets/a.ts", "kept/secrets/key.json"):
+        (tmp / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp / name).write_text("x", encoding="utf-8")
+    (tmp / ".gitignore").write_text("kept/secrets/key.json\n", encoding="utf-8")
+    ok = ("git add src/secrets", "git add src/secrets/", "rm -r src/secrets", "git add kept/secrets",
+          "cd src && git add secrets")
+    no = ("git add vault/secrets", "rm -r vault/secrets", "git add -f kept/secrets", "rm -r kept/secrets",
+          "cd vault && git add secrets", "cd src && rm -r ../vault/secrets")
+    return [(c, bash(c, str(tmp)), None) for c in ok] + [(c, bash(c, str(tmp)), "deny") for c in no]
 
 
 def selftest() -> int:
@@ -122,7 +141,10 @@ def selftest() -> int:
         "git rm --cached .env", "git restore --staged .env", "git checkout -b feature/secrets",
         "git checkout feature/secrets", "sed -i 's/config/.env/' README.md", "touch secrets/.gitkeep",
         "rm -rf node_modules/secrets")]
-    return check_cases("guard_secrets", cases, decide)
+    cases += [(c, bash(c, "/work/app"), None) for c in ("cp .env.example .env.example.bak", "rm .env.local.sample")]
+    with tempfile.TemporaryDirectory() as tmp:
+        cases += folder_cases(Path(tmp).resolve())
+        return check_cases("guard_secrets", cases, decide)
 
 
 if __name__ == "__main__":

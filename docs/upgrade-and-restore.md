@@ -61,7 +61,7 @@ To upgrade, start with nothing uncommitted (`git status` is empty). Run the comm
 
 ## If a `.env` file was committed
 
-Run `git rm --cached .env`, add `.env` to `.gitignore`, then commit with no file list: `git commit -m "Stop tracking .env"`. Naming `.env` in that commit doesn't work. Change every key it held, because the old commits still contain them.
+With nothing else staged, run `git rm --cached .env`, then commit with no file list: `git commit -m "Stop tracking .env"`. After that, add `.env` to `.gitignore` and commit `.gitignore` on its own. Naming `.env` in that commit doesn't work. Change every key it held, because the old commits still contain them.
 
 ## Going back to the old template
 

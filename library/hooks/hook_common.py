@@ -21,7 +21,7 @@ KEYWORDS = {"if", "then", "do", "else", "elif", "while", "until", "!", "try", "f
 WRAPPERS = {"sudo", "env", "command", "time", "nohup", "exec", "timeout", "nice", "ionice", "stdbuf", "winpty",
             "xargs"}
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
-SECRET_SAFE_SUFFIXES = (".example", ".sample", ".template")
+SAFE_WORDS = {"example", "sample", "template"}  # .env.example, .env.example.bak
 # Code and notes in a folder named secrets: apps have src/secrets/, and the Bitwarden tool keeps scripts there.
 NOT_SECRET_TYPES = tuple(
     ".py .ps1 .sh .bat .cmd .md .js .jsx .mjs .cjs .ts .tsx .vue .svelte .css .html .go .rs .java .kt .cs .rb "
@@ -40,20 +40,27 @@ def strip_heredocs(text: str) -> str:
 def looks_like_powershell(text: str) -> bool:
     r"""Codex on Windows calls every shell "Bash", so guess from cmdlets and C:\folder\ paths."""
     return bool(re.search(r"(?:^|[\s;|&(])(?:Set|Get|New|Remove|Copy|Move|Add|Out|Clear|Rename|Push|Test)-[A-Z][a-z]", text)
+                or re.search(r"(?:^|\s)\.{1,2}\\", text)  # .\folder
+                or re.search(r"(?:^|\s)[.\w][^\s'\"]*\\(?:;|\s*$)", text)  # src\;
                 or re.search(r"[A-Za-z]:\\[^\"'\n]*\\[\"']?\s*(?:[;|&\n]|$)", text))
 
 
-def closing(text: str, start: int, opener: str, closer: str) -> int:
-    """Index of the bracket that closes the one at `start`, or -1."""
-    depth = 0
-    for i in range(start, len(text)):
-        depth += (text[i] == opener) - (text[i] == closer)
-        if depth == 0:
-            return i
-    return -1
+def bracket_pairs(text: str) -> dict[int, int]:
+    """Where each ( and { closes. One pass, so a long odd command stays fast."""
+    pairs: dict[int, int] = {}
+    waiting: dict[str, list[int]] = {"(": [], "{": []}
+    for i, c in enumerate(text):
+        if c in "({":
+            waiting[c].append(i)
+        elif c in ")}" and waiting["(" if c == ")" else "{"]:
+            pairs[waiting["(" if c == ")" else "{"].pop()] = i
+    return pairs
 
 
-def split_commands(text: str, powershell: bool = False) -> list[list[str]]:
+BRACES = re.compile(r"\{[^\s{}]*\}")
+
+
+def split_commands(text: str, powershell: bool = False, depth: int = 0) -> list[list[str]]:
     """Split a Bash or PowerShell line into simple commands, each a list of words.
 
     Redirections become their own ">" word. Commands inside $(...) are listed too.
@@ -64,6 +71,7 @@ def split_commands(text: str, powershell: bool = False) -> list[list[str]]:
     word: list[str] = []
     started = False
     text = strip_heredocs(text)
+    pairs = bracket_pairs(text)
     escape = "`" if powershell else "\\"
     i, n = 0, len(text)
 
@@ -80,15 +88,26 @@ def split_commands(text: str, powershell: bool = False) -> list[list[str]]:
             commands.append(words.copy())
         words.clear()
 
+    def inside(command: str) -> None:
+        if depth < 5:
+            nested.extend(split_commands(command, powershell, depth + 1))
+
     def expansion(at: int) -> int:
-        """Copy ${...} or $(...) starting at `at` into the word. Returns its last index, or -1."""
+        """Copy ${...}, $(...) or `...` starting at `at` into the word. Returns its last index, or -1."""
+        if text[at] == "`" and not powershell:
+            end = text.find("`", at + 1)
+            if end < 0:
+                return -1
+            inside(text[at + 1:end])
+            word.append("$(" + text[at + 1:end] + ")")
+            return end
         if text[at] != "$" or at + 1 >= n or text[at + 1] not in "({":
             return -1
-        end = closing(text, at + 1, text[at + 1], ")" if text[at + 1] == "(" else "}")
+        end = pairs.get(at + 1, -1)
         if end < 0:
             return -1
         if text[at + 1] == "(":
-            nested.extend(split_commands(text[at + 2:end], powershell))
+            inside(text[at + 2:end])
         word.append(text[at:end + 1])
         return end
 
@@ -115,7 +134,7 @@ def split_commands(text: str, powershell: bool = False) -> list[list[str]]:
             word.append(after)
             started = True
             i += 1
-        elif c == "$" and after in ("(", "{") and after:
+        elif (c == "$" and after in ("(", "{") and after) or (c == "`" and not powershell):
             end = expansion(i)
             started = True
             if end < 0:
@@ -139,7 +158,7 @@ def split_commands(text: str, powershell: bool = False) -> list[list[str]]:
             words.append(">")
         elif c == "&" and after == ">":
             pass  # &> file: the ">" is handled next
-        elif c == "{" and started and re.match(r"\{[^\s{}]*\}", text[i:]):  # HEAD@{1}, src/{a,b}
+        elif c == "{" and started and BRACES.match(text, i):  # HEAD@{1}, src/{a,b}
             end = text.index("}", i)
             word.append(text[i:end + 1])
             i = end
@@ -221,6 +240,11 @@ def resolve(path: str, base: Path) -> Path:
     def value(m: re.Match) -> str:
         return known.get(m.group(1) or m.group(2) or m.group(3)) or m.group(0)
 
+    if path == "~+" or path.startswith("~+/"):
+        path = str(base) + path[2:]
+    top = "$(git rev-parse --show-toplevel)"
+    if top in path:
+        path = path.replace(top, (git(base, "rev-parse", "--show-toplevel") or top).strip())
     path = re.sub(r"\$\{(\w+)\}|\$\((pwd)\)|\$(?:env:)?(\w+)", value, path).replace("\\", "/")
     if re.match(r"^/[A-Za-z](/|$)", path) and os.name == "nt":  # Git Bash: /c/Users
         path = path[1] + ":" + (path[2:] or "/")
@@ -261,13 +285,27 @@ def is_secret(path: str, root: Path | None = None) -> bool:
     if not parts:
         return False
     name = parts[-1]
-    if (name == ".env" or name.startswith(".env.")) and not name.endswith(SECRET_SAFE_SUFFIXES):
+    if (name == ".env" or name.startswith(".env.")) and not SAFE_WORDS & set(name.split(".")):
         return True
     absolute = text.startswith("/") or re.match(r"^[A-Za-z]:", text)
     folders = parts[-2:] if absolute else parts
-    if name.endswith(NOT_SECRET_TYPES + SECRET_SAFE_SUFFIXES) or "node_modules" in parts:
+    if name.endswith(NOT_SECRET_TYPES) or SAFE_WORDS & set(name.split(".")) or "node_modules" in parts:
         return False
     return any(p in ("secrets", ".secrets") for p in folders)
+
+
+def holds_secret(folder: Path, only_addable: bool = False) -> bool:
+    """For a folder that exists: is there a secret file in it? only_addable skips ignored files."""
+    if only_addable:
+        listing = git(folder, "ls-files", "-co", "--exclude-standard", "-z")
+        if listing is not None:
+            return any(is_secret(f"{folder.name}/{f}") for f in listing.split("\0") if f)
+    for where, folders, files in os.walk(folder):
+        folders[:] = [d for d in folders if d not in (".git", "node_modules")]
+        inner = os.path.relpath(where, folder.parent)
+        if any(is_secret(f"{inner}/{f}") for f in files):
+            return True
+    return False
 
 
 # ---------- git and the event ----------
