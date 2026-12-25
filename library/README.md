@@ -24,6 +24,7 @@ Templates stay lean. This folder is where things accumulate.
 | [markitdown](skills/markitdown/) | skills | Graduated — included in the template |
 | [remove-ai-marks](skills/remove-ai-marks/) | skills | Library-only — needs an external service, pull in via `/sync-tools` when wanted |
 | [publish-to-github](skills/publish-to-github/) | skills | Graduated — included in the template, used by /new-project |
+| [retro](skills/retro/) | skills | Graduated — proposes changes to a project's rules and tools, and applies only what is picked. Replaces nothing. Remove it if it goes unused for a few months or its proposals are always declined |
 | [audit-phase](skills/audit-phase/) | skills | Graduated — included in the template |
 | [start-of-day](skills/start-of-day/), [end-of-day](skills/end-of-day/), [checkpoint](skills/checkpoint/), [new-project](skills/new-project/), [dev-team](skills/dev-team/), [sync-tools](skills/sync-tools/) | skills | Graduated — the session rituals and pipeline, generated into the template (Dec 2026) |
 | [hooks](hooks/) | hooks | Graduated — the three guardrails, generated into the template's `scripts/hooks/` (Dec 2026) |

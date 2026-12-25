@@ -24,7 +24,7 @@ REPO = Path(__file__).resolve().parent.parent
 MEMORY = ("project-context.md", "project-memory.md", "project-context-archive.md", "project-memory-archive.md")
 # /end-of-day replaces these on purpose, so their old text may go.
 REPLACED = ("Last updated:", "Last commit:", "In progress:", "Branch:", "- [ ]")
-RITUALS = ("start-of-day", "end-of-day", "checkpoint", "new-project", "dev-team", "sync-tools")
+RITUALS = ("start-of-day", "end-of-day", "checkpoint", "new-project", "dev-team", "sync-tools", "retro")
 results: list[tuple[str, str]] = []
 
 
@@ -210,6 +210,17 @@ def main() -> int:
         for name in RITUALS:
             text = (REPO / "library" / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
             assert "\ndisable-model-invocation: true\n" in text.split("\n---\n")[0] + "\n", name
+
+    @check("The template stays within its limits, and works on its own")
+    def _(tmp):
+        p = start_project(copy_of("HEAD", tmp / "t") / "project-template", tmp / "p")
+        skills = {f.parent.name for d in (".claude", ".agents") for f in (p / d / "skills").glob("*/SKILL.md")}
+        agents = list((p / ".claude/agents").glob("*.md"))
+        hooks = list((p / "scripts/hooks").glob("guard_*.py"))
+        lines = len((p / "AGENTS.md").read_text(encoding="utf-8").splitlines())
+        assert len(skills) <= 10 and len(agents) <= 5 and len(hooks) <= 4 and lines < 200, (skills, agents, hooks, lines)
+        links = [f for f in git(p, "ls-files", "-s").splitlines() if f.startswith(("120000", "160000"))]
+        assert not links, links  # nothing that points back at the templates repo
 
     @check("Everything older projects sync from is still in place")
     def _(tmp):

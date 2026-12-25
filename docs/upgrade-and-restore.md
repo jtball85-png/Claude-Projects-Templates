@@ -9,7 +9,7 @@ Upgrading is optional. An older project keeps working as it is, and nothing here
 
 ## Older projects
 
-**If you don't want to upgrade:** `/sync-tools` keeps working. It will list `start-of-day`, `end-of-day`, `checkpoint`, `new-project`, `dev-team` and `sync-tools` as new skills. Say no to those, because the project already has them as commands.
+**If you don't want to upgrade:** `/sync-tools` keeps working. It will list `start-of-day`, `end-of-day`, `checkpoint`, `new-project`, `dev-team` and `sync-tools` as new skills. Say no to those, because the project already has them as commands. `retro` is also new; it works there if you want it.
 
 To upgrade, start with nothing uncommitted (`git status` is empty). Run the commands from the project folder.
 

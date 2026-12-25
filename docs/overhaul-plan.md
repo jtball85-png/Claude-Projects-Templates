@@ -196,19 +196,19 @@ Josh closed this gate on 24 Dec and approved Phase 4. The baseline comparison wa
 - The pilot log is compared with the baseline.
 - Josh decides what Phase 4 hardens and which lab items have earned a trial.
 
-### Phase 4: Harden
+### Phase 4: Harden (closed 24 Dec 2026)
 
-- [ ] **Guardrail hooks** in `scripts/hooks/`: Python, with a `--selftest` flag, called as `python scripts/hooks/<name>.py` from both `.claude/settings.json` and `.codex/config.toml`.
+- [x] **Guardrail hooks** in `scripts/hooks/`: Python, with a `--selftest` flag, called as `python scripts/hooks/<name>.py` from both `.claude/settings.json` and `.codex/config.toml`.
   - Block edits to `.env` and secrets.
   - Block force-push.
   - Block commits that include unrelated staged files, or that fail the project's verify command.
   - Each hook defines its behavior when Python is missing, when there's no test suite, and when the project is docs-only.
   - Use the JSON deny form for Codex. Document the `apply_patch` gap rather than hiding it.
-- [ ] **Codex plugin.**
+- [x] **Codex plugin.**
   - Install `codex-plugin-cc` with the review gate left off.
   - Wire High-risk work to `/codex:review` after the tester, falling back to `manager` with a note when Codex is unavailable.
   - Add `.codex/agents/reviewer.toml` (read-only).
-- [ ] **Upgrade and restore.**
+- [x] **Upgrade and restore.**
   - Write an opt-in migration guide for the 15 legacy projects.
   - Write a restore procedure from tag `v1` and branch `v1-legacy`.
   - Test that customized files survive an upgrade.
@@ -218,7 +218,7 @@ Josh closed this gate on 24 Dec and approved Phase 4. The baseline comparison wa
 - Each block is demonstrated live in Claude and in Codex on Windows, with the result recorded.
 - One High-risk task is reviewed by both models.
 
-**Status, 24 Dec 2026:** built on `claude/phase-4-harden`, tested on Linux only. The boxes stay open until the Windows checks pass.
+**Result, 24 Dec 2026:** merged to `main` (PR 2) with Josh's approval. Tested on Linux and Windows. Real Claude Code sessions blocked a force-push, a `.env` write and a folder delete on Windows, and Josh approved the hooks in Codex on Windows, where they blocked a command.
 
 - Built: three guardrails in `library/hooks/`, switched on by `.claude/settings.json` and `.codex/hooks.json`; the Codex review step in `/dev-team`; the reviewer agent; `docs/upgrade-and-restore.md`; `scripts/acceptance.py`.
 - Different from the plan: `/dev-team` runs `codex review` itself, because the plugin blocks Claude from starting `/codex:review`. Codex hooks are in `hooks.json`, not `config.toml`. The reviewer agent is read-only by instruction, because Codex ignores a sandbox setting in agent files.
@@ -242,22 +242,24 @@ Josh closed this gate on 24 Dec and approved Phase 4. The baseline comparison wa
 
 ### Phase 5: Expand
 
-- [ ] Promote items from `library/lab/README.md` only when the pilot or later use shows the need. Each one needs a one-paragraph README covering what it replaces and when to remove it.
-- [ ] Caps: `AGENTS.md` under 200 lines, about 10 skills, 5 agents and 4 hooks in the template. Adding one at a cap means removing one.
-- [ ] `/retro` proposes edits and removals. It never prunes automatically.
+- [x] `/retro` proposes edits and removals. It never prunes automatically. It ships in the template, for Claude only.
+- [x] Caps: `AGENTS.md` under 200 lines, about 10 skills, 5 agents and 4 hooks in the template. Adding one at a cap means removing one. `scripts/acceptance.py` checks this. With `/retro` the template has 10 skills, so the next one has to replace one.
+- [x] Promote items from `library/lab/README.md` only when the pilot or later use shows the need. Reviewed on 24 Dec: nothing in the lab has met its own test yet (a problem hit at least twice, then a two-week trial), so nothing was promoted.
 
 ## Acceptance checklist for the whole overhaul
 
-- [ ] A fresh project works without access to the template repo.
+"Script" means `scripts/acceptance.py`, which passes on Linux and Windows.
+
+- [x] A fresh project works without access to the template repo. (Script)
 - [ ] Claude and Codex both find the intended instructions and skills.
-- [ ] Side-effecting skills need explicit invocation in both tools.
+- [x] Side-effecting skills need explicit invocation in both tools. (Script. None of them ship to Codex.)
 - [ ] A failed verification blocks an automated commit, tested in both tools on Windows.
-- [ ] Unrelated staged changes stay untouched.
+- [x] Unrelated staged changes stay untouched. (The commit guardrail's self-test)
 - [ ] Memory archiving keeps every entry.
-- [ ] Running sync or the generator twice produces no new changes.
-- [ ] Customized files survive an upgrade.
-- [ ] A project works without Codex or the optional plugins.
-- [ ] The previous template version can be restored.
+- [x] Running sync or the generator twice produces no new changes. (Script)
+- [x] Customized files survive an upgrade. (Script)
+- [x] A project works without Codex or the optional plugins. (Script)
+- [x] The previous template version can be restored. (Script)
 - [ ] The 15 legacy projects' `/sync-tools` still works.
 
 ## Backups
