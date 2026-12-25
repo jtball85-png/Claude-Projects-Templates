@@ -217,13 +217,14 @@ def main() -> int:
 
     @check("The template stays within its limits, and works on its own")
     def _(tmp):
-        p = start_project(copy_of("HEAD", tmp / "t") / "project-template", tmp / "p")
+        repo = copy_of("HEAD", tmp / "t")
+        p = start_project(repo / "project-template", tmp / "p")
         skills = {f.parent.name for d in (".claude", ".agents") for f in (p / d / "skills").glob("*/SKILL.md")}
         agents = list((p / ".claude/agents").glob("*.md"))
-        hooks = list((p / "scripts/hooks").glob("guard_*.py"))
+        hooks = [f for f in (p / "scripts/hooks").glob("*.py") if f.name != "hook_common.py"]
         lines = len((p / "AGENTS.md").read_text(encoding="utf-8").splitlines())
         assert len(skills) <= 10 and len(agents) <= 5 and len(hooks) <= 4 and lines < 200, (skills, agents, hooks, lines)
-        links = [f for f in git(p, "ls-files", "-s").splitlines() if f.startswith(("120000", "160000"))]
+        links = [f for f in git(repo, "ls-files", "-s", "project-template").splitlines() if f.startswith(("120000", "160000"))]
         assert not links, links
         # only /sync-tools, and the guide's line about it, may mention the templates repo
         named = set(git(p, "grep", "-l", "Claude-Projects-Templates", ok=False).split())

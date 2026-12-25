@@ -1,5 +1,7 @@
 # Project template overhaul plan
 
+**Finished 24 Dec 2026.** All phases are on `main`. Kept as the record of what was decided and the known limits of the guardrails.
+
 Revised 13 Dec 2026, after Phase 0. Replaces the first draft (in git history on `overhaul`, commit `a4722a1`). Built from [Codex's critique](overhaul-critique-codex.md), the [Phase 0 findings](phase-0-findings.md), and the 12 decisions Josh approved on 13 Dec.
 
 ## Summary
@@ -240,7 +242,7 @@ Josh closed this gate on 24 Dec and approved Phase 4. The baseline comparison wa
   - Deleting many very large folders in one command can time out, and then it isn't checked.
   - `.env.example.local` counts as a secret file.
 
-### Phase 5: Expand
+### Phase 5: Expand (closed 24 Dec 2026)
 
 - [x] `/retro` proposes edits and removals. It never prunes automatically. It ships in the template, for Claude only.
 - [x] Caps: `AGENTS.md` under 200 lines, about 10 skills, 5 agents and 4 hooks in the template. Adding one at a cap means removing one. `scripts/acceptance.py` checks this. With `/retro` the template has 10 skills, so the next one has to replace one.
@@ -251,16 +253,16 @@ Josh closed this gate on 24 Dec and approved Phase 4. The baseline comparison wa
 "Script" means `scripts/acceptance.py`.
 
 - [x] A fresh project works without access to the template repo. (Script)
-- [ ] Claude and Codex both find the intended instructions and skills.
+- [x] Claude and Codex both find the intended instructions and skills. (Real sessions on Windows. Codex lists only `audit-phase` and `markitdown`; it loads `start-of-day` and `publish-to-github` when asked by name.)
 - [x] Side-effecting skills need explicit invocation in both tools. (Script. One exception: Claude can start `publish-to-github` itself, because `/new-project` uses it. It asks before creating anything.)
-- [ ] A failed verification blocks an automated commit, tested in both tools on Windows.
+- [x] A failed verification blocks an automated commit, tested in both tools on Windows. (Real sessions)
 - [x] Unrelated staged changes stay untouched. (The commit guardrail blocks a commit that would take them; its self-test covers this.)
-- [ ] Memory archiving keeps every entry.
+- [x] Memory archiving keeps every entry. (A real `/end-of-day` on Windows, checked with the script)
 - [x] Running sync or the generator twice produces no new changes. (Script)
 - [x] Customized files survive an upgrade. (Script)
 - [x] A project works without Codex or the optional plugins. (Script)
 - [x] The previous template version can be restored. (Script)
-- [ ] The 15 legacy projects' `/sync-tools` still works.
+- [x] The 15 legacy projects' `/sync-tools` still works. (A project made from `v1` listed everything on `main`. None of the 15 real projects was synced.)
 
 ## Backups
 
